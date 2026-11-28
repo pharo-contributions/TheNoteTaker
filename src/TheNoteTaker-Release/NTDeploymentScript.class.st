@@ -63,7 +63,7 @@ self flag: 'LOOK'.
 	self closeAllWindows.
 	TaskbarMorph reset.
 	MenubarMorph reset.
-	Smalltalk tools openWorkspace presenter contents: 'NTApplication openIt'. 
+	Smalltalk tools openWorkspace presenter contents: 'NT3Application open'. 
 
 	"PanelMorph comes from use of #openWorldWithSpec"
 ]
@@ -150,7 +150,7 @@ NTDeploymentScript class >> dontRaiseWarningForMissingChangesOrSourcesFiles [
 NTDeploymentScript class >> initialize [
 
 	Save := false.
-	Application := NTApplication 
+	Application := NT3Application 
 ]
 
 { #category : 'as yet unclassified' }

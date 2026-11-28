@@ -33,7 +33,7 @@
 
 Metacello new	
 	baseline: 'TheNoteTaker';	
-	repository: 'github://pharo-contributions/the-note-taker/src';	
+	repository: 'github://pharo-contributions/TheNoteTaker/src';	
 	load.
 ```
 
@@ -62,7 +62,7 @@ NTSpApplication new start.
 To generate a macOS installer (.dmg) and executable file (.app) you can evaluate the following one-liner in your terminal:
 
 ```bash
-wget -O- get.pharo.org/64/130+vm | bash; ./pharo Pharo.image metacello install github://hernanmd/the-note-taker/src BaselineOfTheNoteTaker --groups=Release; ./pharo Pharo.image eval "NTCommandLineHandler generateApplication"; chmod 755 build/build.sh; cd build; ./build.sh; open NoteTaker.app
+wget -O- get.pharo.org/64/130+vm | bash; ./pharo Pharo.image metacello install github://pharo-contributions/TheNoteTaker/src BaselineOfTheNoteTaker --groups=Release; ./pharo Pharo.image eval "NTCommandLineHandler generateApplication"; chmod 755 build/build.sh; cd build; ./build.sh; open NoteTaker.app
 ```
 
 ### GNU/Linux
