@@ -118,8 +118,11 @@ NT3TagManagerPresenterTest >> testListShowsAllTheTagsSortedIgnoringCase [
 
 { #category : 'tests - removing' }
 NT3TagManagerPresenterTest >> testRemoveAcceptsNoWordOrOneWord [
+	"Skipped in a non-interactive image (e.g. smalltalkCI): typing in the field opens its completion chooser, and
+	EntryCompletion>>openChooserWith:from: then sends forcesHeight: to a chooser without content (Morphic-Base bug)"
 
 	| request |
+	Smalltalk isInteractive ifFalse: [ ^ self skip: 'EntryCompletion fails to open its chooser in a small world' ].
 	presenter tagList selectItem: 'pharo'.
 	request := self requestOpenedBy: [ presenter removeButton click ].
 	request text: 'small talk'.
