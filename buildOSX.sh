@@ -29,6 +29,14 @@ wget -O - get.pharo.org/64/140+vm | bash
 # NTPackagedApplication finds the icons in ressources/ of the repository Metacello registered in Iceberg
 ./pharo NoteTaker.image --no-default-preferences eval "NTPackagedApplication generateOSXPackage"
 
+# Since 2026-11-28, the VM headers (include/latest12.zip) keep sq.h and assert.h in pharovm/common and
+# sqPlatformSpecific.h in pharovm/osx, which the generated CMakeLists.txt does not search yet
+if ! grep -q 'build/include/pharovm/common' build/CMakeLists.txt
+then
+	perl -0pi -e 's#(\t\$\{CMAKE_CURRENT_BINARY_DIR\}/build/include/pharovm\n)#$1\t\$\{CMAKE_CURRENT_BINARY_DIR\}/build/include/pharovm/common\n\t\$\{CMAKE_CURRENT_BINARY_DIR\}/build/include/pharovm/osx\n#' build/CMakeLists.txt
+	grep -q 'build/include/pharovm/common' build/CMakeLists.txt
+fi
+
 cd build
 chmod +x build.sh
 ./build.sh
