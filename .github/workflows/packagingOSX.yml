@@ -1,43 +1,42 @@
-name: Packaging for OSX
+name: Packaging for macOS
+
+on:
+  push:
+    branches: [ master, app-packaging ]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
-env:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-on:
-  push:
-    branches: [ master ]
-  pull_request:
-    branches: [ master ]
-  
 jobs:
   build:
-    runs-on: [ macos-latest ]
+    runs-on: macos-latest
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+
+      - name: Install packaging tools
+        run: brew install create-dmg imagemagick sdl2
+
+      - name: Create package
+        run: ./buildOSX.sh
+
+      - name: Keep the DMG as a build artifact
+        uses: actions/upload-artifact@v4
         with:
-            fetch-depth: 5
+          name: NoteTaker-macOS
+          path: build/*.dmg
 
-      - name: Install create-dmg
+      - name: Move the latest-macos tag to this commit
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |
-          brew update
-          brew install create-dmg
+          git tag -f latest-macos
+          git push -f origin latest-macos
 
-      - name: Create Package
-        run: |
-          chmod 700 ./buildOSX.sh
-          ./buildOSX.sh
-
-      - name: Continuous Release
-        if: ${{ github.event_name == 'push' }}
-        uses: "marvinpinto/action-automatic-releases@latest"
+      - name: Publish the rolling release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: softprops/action-gh-release@v2
         with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          automatic_release_tag: "latest-macos"
+          tag_name: latest-macos
+          name: TheNoteTaker for macOS (development build)
           prerelease: true
-          title: "Development Build"
-          files: |
-            build/*.dmg
+          files: build/*.dmg

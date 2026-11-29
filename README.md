@@ -46,7 +46,7 @@ Metacello new
 	- Or you can open the application with the following expression:
 
 ```smalltalk
-NTSpApplication new start.
+NT3Application open.
 ```
 
 # Screenshot
@@ -59,11 +59,26 @@ NTSpApplication new start.
 
 ### MacOS
 
-To generate a macOS installer (.dmg) and executable file (.app) you can evaluate the following one-liner in your terminal:
+The application is built on Pharo 14 with [PharoApplicationGenerator](https://github.com/tesonep/PharoApplicationGenerator).
+Each push to `master` builds it in GitHub Actions (`.github/workflows/packagingOSX.yml`) and publishes the DMG in the
+[latest-macos](https://github.com/pharo-contributions/TheNoteTaker/releases/tag/latest-macos) prerelease.
+
+To build it locally (needs CMake 4.0 or newer, and `brew install create-dmg imagemagick sdl2`), run from the repository root:
 
 ```bash
-wget -O- get.pharo.org/64/130+vm | bash; ./pharo Pharo.image metacello install github://pharo-contributions/TheNoteTaker/src BaselineOfTheNoteTaker --groups=Release; ./pharo Pharo.image eval "NTCommandLineHandler generateApplication"; chmod 755 build/build.sh; cd build; ./build.sh; open NoteTaker.app
+./buildOSX.sh
 ```
+
+It loads the `default` and `App` groups in a fresh Pharo 14 image, generates the build project in `build/`
+(`NTPackagedApplication generateOSXPackage`) and makes `build/NoteTaker-Installer.dmg`.
+Before packaging, you can run the entry point of the image as the application launcher does:
+
+```bash
+./pharo NoteTaker.image noteTaker --embedded
+```
+
+The application is only signed ad hoc: the first time, macOS blocks it. Right-click it and choose *Open*,
+or run `xattr -cr /Applications/NoteTaker.app`.
 
 ### GNU/Linux
 

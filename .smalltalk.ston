@@ -4,13 +4,17 @@ SmalltalkCISpec {
     SCIMetacelloLoadSpec {
       #baseline : 'TheNoteTaker',
       #directory : 'src',
+      #load : [ 'default', 'App' ],
+      #onConflict : #useLoaded,
+      #onUpgrade : #useLoaded,
       #platforms : [ #pharo ],
       #registerInIceberg : true
     }
   ],
   #testing : {
+    #packages : [ 'TheNoteTaker-Tests', 'TheNoteTaker-UI3-Tests', 'TheNoteTaker-Tasks-Tests', 'TheNoteTaker-Tasks-UI-Tests', 'TheNoteTaker-App-Tests' ],
     #coverage : {
-      #packages : [ 'TheNoteTaker*' ]
+      #packages : [ 'TheNoteTaker', 'TheNoteTaker-UI3', 'TheNoteTaker-Tasks', 'TheNoteTaker-Tasks-UI', 'TheNoteTaker-App' ]
     }
   }
 }
