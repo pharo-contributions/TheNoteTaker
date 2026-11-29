@@ -37,6 +37,14 @@ then
 	grep -q 'build/include/pharovm/common' build/CMakeLists.txt
 fi
 
+# Since 2026-11-28, the VM core (latest12.zip) is named @rpath/libPharoVMCore.dylib: the launcher needs the
+# run path @executable_path/Plugins (where build.sh copies the VM), as the Pharo executable of the VM has
+if ! grep -q 'executable_path/Plugins' build/CMakeLists.txt
+then
+	perl -pi -e 's#^(target_link_libraries\((\S+) PharoVMCore\)\n)#$1set_target_properties($2 PROPERTIES BUILD_RPATH "\@executable_path/Plugins")\n#' build/CMakeLists.txt
+	grep -q 'executable_path/Plugins' build/CMakeLists.txt
+fi
+
 cd build
 chmod +x build.sh
 ./build.sh
