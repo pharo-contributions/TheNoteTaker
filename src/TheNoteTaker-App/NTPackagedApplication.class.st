@@ -24,7 +24,7 @@ NTPackagedApplication instanceDefault
 
 ## Implementation Notes
 
-- The icons are read from `ressources/` of the TheNoteTaker repository registered in Iceberg (the build script registers it), or of the working directory.
+- The icons are read from `ressources/` of the Iceberg repository holding my code (Metacello registers it when loading with `gitlocal://` or `github://`), or of the working directory.
 - `quitBlock` quits the image without saving it; it can be replaced, so that `quit` can be exercised without quitting.
 "
 Class {
@@ -204,9 +204,9 @@ NTPackagedApplication >> quitBlock: aBlock [
 
 { #category : 'files' }
 NTPackagedApplication >> resourcesDirectory [
-	"The icons are in ressources/ of the repository, registered in Iceberg by buildOSX.sh, or of the working directory"
+	"The icons are in ressources/ of the Iceberg repository holding my code, whatever its name, or of the working directory"
 
-	^ (IceRepository repositoryNamed: 'TheNoteTaker')
+	^ (IceRepository registeredRepositoryIncludingPackage: self class package)
 		  ifNil: [ FileLocator workingDirectory / 'ressources' ]
 		  ifNotNil: [ :repository | repository location / 'ressources' ]
 ]

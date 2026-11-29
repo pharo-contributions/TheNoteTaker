@@ -34,6 +34,14 @@ NTPackagedApplicationTest >> setUp [
 ]
 
 { #category : 'tests' }
+NTPackagedApplicationTest >> testIconFilesExist [
+	"The generator copies them into the application; they are found through the repository of TheNoteTaker, whatever its name in Iceberg"
+
+	self assert: packagedApplication iconSetFile exists.
+	self assert: packagedApplication iconPngFile exists
+]
+
+{ #category : 'tests' }
 NTPackagedApplicationTest >> testOSXPropertiesDescribeTheApplication [
 
 	| properties |
@@ -84,4 +92,12 @@ NTPackagedApplicationTest >> testQuitSavesTheUnsavedNotes [
 	packagedApplication quit.
 	self deny: (noteTaker isUnsaved: note).
 	self assert: note fileReferenceContents equals: 'Idea changed'
+]
+
+{ #category : 'tests' }
+NTPackagedApplicationTest >> testResourcesDirectoryIsInTheRepositoryOfTheCode [
+
+	self
+		assert: packagedApplication resourcesDirectory
+		equals: (IceRepository registeredRepositoryIncludingPackage: NTPackagedApplication package) location / 'ressources'
 ]
