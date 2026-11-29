@@ -45,6 +45,12 @@ then
 	grep -q 'executable_path/Plugins' build/CMakeLists.txt
 fi
 
+# The VM plugins include symbolic links (libz.dylib -> libz.1.dylib...). The bundle is signed with them, but the
+# DMG holds plain files instead, so its signature is invalid ("a sealed resource is missing or invalid").
+# Copy the plugins with the links resolved, before build.sh signs the bundle.
+perl -pi -e 's#^cp -Rf (build/vm/Pharo\.app/Contents/MacOS/Plugins/)#cp -RLf $1#' build/build.sh
+grep -q '^cp -RLf build/vm/Pharo.app/Contents/MacOS/Plugins/' build/build.sh
+
 cd build
 chmod +x build.sh
 ./build.sh
