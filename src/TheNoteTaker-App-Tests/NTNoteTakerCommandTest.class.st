@@ -10,8 +10,9 @@ Class {
 
 { #category : 'helpers' }
 NTNoteTakerCommandTest >> matches: arguments [
+	"Match the arguments against my command alone, so that the other commands of the image do not interfere"
 
-	^ (ClapContext withPragmaCommands
+	^ ((ClapContext specification: NTNoteTakerCommand commandSpecification)
 		   arguments: arguments;
 		   yourself) match isValid
 ]
@@ -35,6 +36,12 @@ NTNoteTakerCommandTest >> testCommandNameAloneIsValid [
 NTNoteTakerCommandTest >> testCommandNameIsNoteTaker [
 
 	self assert: NTNoteTakerCommand commandName equals: 'noteTaker'
+]
+
+{ #category : 'tests' }
+NTNoteTakerCommandTest >> testOtherCommandNameIsInvalid [
+
+	self deny: (self matches: #( 'picto' '--embedded' ))
 ]
 
 { #category : 'tests' }

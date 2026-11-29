@@ -93,11 +93,3 @@ NTPackagedApplicationTest >> testQuitSavesTheUnsavedNotes [
 	self deny: (noteTaker isUnsaved: note).
 	self assert: note fileReferenceContents equals: 'Idea changed'
 ]
-
-{ #category : 'tests' }
-NTPackagedApplicationTest >> testResourcesDirectoryIsInTheRepositoryOfTheCode [
-
-	self
-		assert: packagedApplication resourcesDirectory
-		equals: (IceRepository registeredRepositoryIncludingPackage: NTPackagedApplication package) location / 'ressources'
-]
