@@ -32,7 +32,8 @@ BaselineOfTheNoteTaker >> baseline: spec [
 				package: 'TheNoteTaker-Tasks-Tests' with: [ spec requires: #( 'TheNoteTaker-Tasks' ) ];
 				package: 'TheNoteTaker-Tasks-UI' with: [ spec requires: #( 'TheNoteTaker-Tasks' ) ];
 				package: 'TheNoteTaker-Tasks-UI-Tests' with: [ spec requires: #( 'TheNoteTaker-Tasks-UI' 'TheNoteTaker-Tasks-Tests' ) ];
-				package: 'TheNoteTaker-Release' with: [ spec requires: #( 'TheNoteTaker-UI3' 'ApplicationGenerator' 'ObjCBridge' ) ].
+				package: 'TheNoteTaker-App' with: [ spec requires: #( 'TheNoteTaker-UI3' 'ApplicationGenerator' 'ObjCBridge' ) ];
+				package: 'TheNoteTaker-App-Tests' with: [ spec requires: #( 'TheNoteTaker-App' 'TheNoteTaker-UI3-Tests' ) ].
 
 			spec
 				group: 'Core' with: #( 'TheNoteTaker' );
@@ -41,7 +42,7 @@ BaselineOfTheNoteTaker >> baseline: spec [
 				with: #( 'TheNoteTaker-Tasks' 'TheNoteTaker-Tasks-Tests' 'TheNoteTaker-Tasks-UI' 'TheNoteTaker-Tasks-UI-Tests' );
 				group: 'Tests'
 				with: #( 'TheNoteTaker-Tests' 'TheNoteTaker-UI3-Tests' 'TheNoteTaker-Tasks-Tests' 'TheNoteTaker-Tasks-UI-Tests' );
-				group: 'Release' with: #( 'TheNoteTaker-Release' );
+				group: 'App' with: #( 'TheNoteTaker-App' 'TheNoteTaker-App-Tests' );
 				group: 'default' with: #( 'Tests' 'UI' ) ]
 ]
 

@@ -25,7 +25,7 @@ I am the application of the new TheNoteTaker UI (UI3): I open the note taker win
 - `settings` / `settings:`; `listMode` / `listMode:`, `showsTags` / `showsTags:`, `autosaveDelay` read and write them.
 - `start` loads the notes and opens the note taker.
 - `NT3Application open` opens it on the notes folder of `NTSettings default`, the user's settings saved in the preferences file; `NT3Application onSettings: someSettings` answers an application on other settings, not started.
-- For the packaged application (`TheNoteTaker-Release`): `NT3Application openFull` opens it in full screen (`startFullScreen`), and `NT3Application beDeployed` / `beUndeployed` / `isDeployed` record whether the image is the packaged application.
+- `startFullScreen` loads the notes and opens the note taker as the world window, for the packaged application (`NTPackagedApplication`).
 
 ```
 NT3Application scriptStart
@@ -53,26 +53,9 @@ Class {
 		'settings',
 		'notesFolderChangedBlocks'
 	],
-	#classVars : [
-		'IsDeployed'
-	],
 	#category : 'TheNoteTaker-UI3',
 	#package : 'TheNoteTaker-UI3'
 }
-
-{ #category : 'deployment' }
-NT3Application class >> beDeployed [
-	"Mark the image as the packaged note taker application, used by the release build"
-
-	IsDeployed := true
-]
-
-{ #category : 'deployment' }
-NT3Application class >> beUndeployed [
-	"Mark the image as a development image again"
-
-	IsDeployed := false
-]
 
 { #category : 'examples' }
 NT3Application class >> example [
@@ -90,12 +73,6 @@ NT3Application class >> example [
 		each save.
 		application container addNote: each ].
 	^ application
-]
-
-{ #category : 'deployment' }
-NT3Application class >> isDeployed [
-
-	^ IsDeployed ifNil: [ IsDeployed := false ]
 ]
 
 { #category : 'world menu' }
@@ -140,15 +117,6 @@ NT3Application class >> open [
 	<script>
 	^ (self onSettings: NTSettings default)
 		  run;
-		  yourself
-]
-
-{ #category : 'deployment' }
-NT3Application class >> openFull [
-	"Open the note taker in full screen on the notes folder of the user's settings, as the packaged application does"
-
-	^ (self onSettings: NTSettings default)
-		  startFullScreen;
 		  yourself
 ]
 
