@@ -235,7 +235,7 @@ NTTaskEditorPresenterTest >> testReopenFinishedTaskIsNotPossible [
 	task := self finishedTask: 'Move office' project: 'Admin'.
 	editor := self editorOn: task.
 	self assert: editor statusLabel label equals: 'Finished'.
-	self deny: editor abandonButton isEnabled
+	self assert: editor titleInput isEnabled
 ]
 
 { #category : 'tests' }
@@ -260,7 +260,6 @@ NTTaskEditorPresenterTest >> testShowsTask [
 	self assert: editor titleInput text equals: 'Fix CI'.
 	self assert: editor projectInput text equals: 'Pharo'.
 	self assert: editor statusLabel label equals: ''.
-	self assert: editor abandonButton label equals: 'Abandon'.
 	self assert: editor itemsPresenter model equals: task
 ]
 
@@ -320,11 +319,9 @@ NTTaskEditorPresenterTest >> testToggleAbandonAndReopen [
 	editor toggleAbandon.
 	self assert: task isAbandoned.
 	self assert: editor statusLabel label equals: 'Abandoned'.
-	self assert: editor abandonButton label equals: 'Reopen'.
 	self assert: ((self fileOf: task) includesSubstring: '"status" : "abandoned"').
 	editor toggleAbandon.
 	self assert: task isOpen.
-	self assert: editor abandonButton label equals: 'Abandon'
 ]
 
 { #category : 'tests' }
@@ -382,5 +379,5 @@ NTTaskEditorPresenterTest >> testWithoutTask [
 	self assert: editor titleInput text isEmpty.
 	self assert: editor projectInput text isEmpty.
 	self assert: editor statusLabel label isEmpty.
-	self deny: editor abandonButton isEnabled
+	self assert: editor titleInput isEnabled
 ]

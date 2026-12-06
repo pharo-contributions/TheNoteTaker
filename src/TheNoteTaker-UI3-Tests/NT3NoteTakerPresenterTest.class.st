@@ -321,14 +321,14 @@ NT3NoteTakerPresenterTest >> testSearchHighlightsInTheEditor [
 ]
 
 { #category : 'tests - tasks' }
-NT3NoteTakerPresenterTest >> testSearchIsDisabledWithTheTasks [
+NT3NoteTakerPresenterTest >> testSearchRowIsPartOfTheNotesPane [
+	"The tasks pane, shown instead of the notes, has its own search: the search row of the notes goes with them"
 
 	self useDemoTasks.
 	presenter switchPane.
-	self deny: presenter searchInput isEnabled.
-
+	self deny: (presenter allPresentersInFocusOrder includes: presenter searchInput).
 	presenter switchPane.
-	self assert: presenter searchInput isEnabled
+	self assert: (presenter allPresentersInFocusOrder includes: presenter searchInput)
 ]
 
 { #category : 'tests' }

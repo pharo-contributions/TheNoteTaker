@@ -38,6 +38,8 @@ NT3NoteTakerPresenter example open
 - `contentLayout`: the box below the search bar, holding `notesPane` or `tasksPane`. The notes are wrapped in the presenter `notesPane` because a box can show again a presenter taken out of it, not a layout.
 - `tagsAction`: the `SpAction` of the list (context menu and Cmd+T), enabled when notes are selected.
 - `listedState`: the title and unsaved mark of the edited note as the list shows them, to refresh it only when they change.
+
+The search row (search bar, folder and switch buttons) belongs to `notesPane`: when the tasks pane is shown instead, the row goes with the notes; the tasks pane has its own search bar and a Notes button.
 "
 Class {
 	#name : 'NT3NoteTakerPresenter',
@@ -151,23 +153,7 @@ NT3NoteTakerPresenter >> createNoteTitled: aString [
 { #category : 'layout' }
 NT3NoteTakerPresenter >> defaultLayout [
 
-	^ SpBoxLayout newTopToBottom
-		  spacing: 4;
-		  add: (SpBoxLayout newLeftToRight
-				   spacing: 4;
-				   add: searchInput;
-				   add: folderButton withConstraints: [ :constraints |
-						   constraints
-							   expand: false;
-							   width: 28 ];
-				   add: switchButton withConstraints: [ :constraints |
-					   constraints
-						   expand: false;
-						   width: 28 ];
-				   yourself)
-		  expand: false;
-		  add: contentLayout;
-		  yourself
+	^ contentLayout
 ]
 
 { #category : 'tags' }
@@ -223,10 +209,27 @@ NT3NoteTakerPresenter >> initializePresenters [
 	noteList := self instantiate: NT3NoteListPresenter.
 	editor := self instantiate: NT3NoteEditorPresenter.
 	notesPane := self newPresenter.
-	notesPane layout: (SpPanedLayout newLeftToRight
-			 positionOfSlider: 30 percent;
-			 add: noteList;
-			 add: editor;
+	"the notes pane holds the search row: the tasks pane, shown instead, has its own search and a Notes button"
+	notesPane layout: (SpBoxLayout newTopToBottom
+			 spacing: 4;
+			 add: (SpBoxLayout newLeftToRight
+					  spacing: 4;
+					  add: searchInput;
+					  add: folderButton withConstraints: [ :constraints |
+							  constraints
+								  expand: false;
+								  width: 28 ];
+					  add: switchButton withConstraints: [ :constraints |
+							  constraints
+								  expand: false;
+								  width: 28 ];
+					  yourself)
+			 expand: false;
+			 add: (SpPanedLayout newLeftToRight
+					  positionOfSlider: 30 percent;
+					  add: noteList;
+					  add: editor;
+					  yourself);
 			 yourself).
 	contentLayout := SpBoxLayout newTopToBottom
 		                 add: notesPane;
@@ -344,10 +347,7 @@ NT3NoteTakerPresenter >> openOrCreateNote [
 NT3NoteTakerPresenter >> presentersInFocusOrder [
 	"Tab goes through the pane shown: the notes (search bar, list, tag bar, editor) or the tasks"
 
-	self isShowingTasks ifTrue: [
-			^ {
-				  searchInput.
-				  tasksPane } ].
+	self isShowingTasks ifTrue: [ ^ { tasksPane } ].
 	^ super presentersInFocusOrder
 ]
 
@@ -395,7 +395,9 @@ NT3NoteTakerPresenter >> showTasks [
 
 	self isShowingTasks ifTrue: [ ^ self ].
 	self application saveAll.
-	tasksPane ifNil: [ tasksPane := self instantiate: NTTasksPresenter on: self application tasksRepository ].
+	tasksPane ifNil: [
+			tasksPane := self instantiate: NTTasksPresenter on: self application tasksRepository.
+			tasksPane whenNotesRequestedDo: [ self showNotes ] ].
 	self showPane: tasksPane
 ]
 
@@ -454,8 +456,7 @@ NT3NoteTakerPresenter >> updateButtons [
 				 ifFalse: [ 'Show the tasks' ]).
 	folderButton help: (tasks
 			 ifTrue: [ 'Open the tasks folder in the file browser' ]
-			 ifFalse: [ 'Open the notes folder in the file browser' ]).
-	searchInput enabled: tasks not
+			 ifFalse: [ 'Open the notes folder in the file browser' ])
 ]
 
 { #category : 'search' }

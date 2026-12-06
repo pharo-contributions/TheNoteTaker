@@ -44,6 +44,7 @@ See `NTTaskEditorPresenter class >> #exampleInMemory`.
 - The project field completes the name being typed with the projects of the task lists (`projectCompletion`, `NTTaskRepository>>#allProjects`), matching any part of their name, ignoring case.
 - The status label is empty while the task list is open; it says Finished (all items done) or Abandoned.
 - The id is what notes use to refer to the task list: its title by default. An empty id gives back the title; an id of another task list is refused, and the error line says so.
+- Without task list shown, the fields stay editable and Save creates a task list from them (`createTaskFromFields`); a name is needed. The text has a Save item in its context menu.
 "
 Class {
 	#name : 'NTTaskEditorPresenter',
@@ -52,7 +53,6 @@ Class {
 		'repository',
 		'titleInput',
 		'statusLabel',
-		'abandonButton',
 		'notebook',
 		'listPage',
 		'textPage',
@@ -102,12 +102,6 @@ NTTaskEditorPresenter class >> textConvention [
 Add to a task: @due(2026-12-20) @start(2026-12-01) @prio(high) @waitingOthers(Marcus) #tag
 Any other line (headings, notes, blank lines) is kept as written.
 Cmd+S saves.'
-]
-
-{ #category : 'accessing' }
-NTTaskEditorPresenter >> abandonButton [
-
-	^ abandonButton
 ]
 
 { #category : 'actions' }
@@ -168,6 +162,29 @@ NTTaskEditorPresenter >> connectPresenters [
 	textPresenter whenSubmitDo: [ :text | self save ]
 ]
 
+{ #category : 'actions' }
+NTTaskEditorPresenter >> createTaskFromFields [
+	"Create a task list from the name, project, id and text typed in the empty editor, and save it. A name is needed"
+
+	| title project id text |
+	repository ifNil: [ ^ self ].
+	title := titleInput text asString trimBoth.
+	title ifEmpty: [
+			errorLabel label: 'Give the task list a name to create it'.
+			^ titleInput takeKeyboardFocus ].
+	[ NTTaskReader read: textPresenter text asString ]
+		on: NTTaskParseError
+		do: [ :error | ^ self showError: error ].
+	project := projectInput text.
+	id := idInput text.
+	text := textPresenter text.
+	self model: (repository newTaskTitled: title).
+	projectInput text: project.
+	idInput text: id.
+	textPresenter text: text.
+	self applyPendingText = #saved ifFalse: [ self saveTask ]
+]
+
 { #category : 'layout' }
 NTTaskEditorPresenter >> defaultLayout [
 
@@ -181,7 +198,6 @@ NTTaskEditorPresenter >> defaultLayout [
 				   add: 'Id' expand: false;
 				   add: idInput width: 150;
 				   add: statusLabel width: 80;
-				   add: abandonButton expand: false;
 				   yourself)
 		  expand: false;
 		  add: keysHintLabel expand: false;
@@ -240,15 +256,18 @@ NTTaskEditorPresenter >> initializePresenters [
 		           help: 'The id notes use to refer to this task list, its title by default';
 		           yourself.
 	statusLabel := self newLabel.
-	abandonButton := self newButton
-		                 label: 'Abandon';
-		                 action: [ self toggleAbandon ];
-		                 yourself.
 	itemsPresenter := self instantiate: NTTaskItemsPresenter.
 	textPresenter := self newText
 		                 placeholder: self class textConvention;
 		                 help: self class textConvention;
 		                 yourself.
+	textPresenter actions: (SpActionGroup new
+			 add: (SpAction new
+					  name: 'Save';
+					  description: 'Save the task list (Cmd+S)';
+					  action: [ self save ];
+					  yourself);
+			 yourself).
 	errorLabel := self newLabel.
 	saveButton := self newButton
 		              label: 'Save';
@@ -408,9 +427,10 @@ NTTaskEditorPresenter >> repository: aTaskRepository [
 
 { #category : 'actions' }
 NTTaskEditorPresenter >> save [
-	"Save what was typed: the title and the project when they were changed without Enter, and the text of the Text tab (Save button, Cmd+S)"
+	"Save what was typed: the name, project and id changed without Enter, and the text of the Text tab (Save button, Cmd+S, menu of the text).
+	Without task list shown, create one from what was typed"
 
-	self model ifNil: [ ^ self ].
+	self model ifNil: [ ^ self createTaskFromFields ].
 	self applyPendingText = #saved ifFalse: [ self saveTask ]
 ]
 
@@ -535,16 +555,13 @@ NTTaskEditorPresenter >> toggleAbandon [
 
 { #category : 'updating' }
 NTTaskEditorPresenter >> updateFields [
-	"Show the title, project, id, items and status of the model"
+	"Show the title, project, id, items and status of the model. Without model the fields stay editable: what is typed there creates a task list when saved"
 
 	| task |
 	task := self model.
 	titleInput text: (task ifNil: [ '' ] ifNotNil: [ task title ]).
 	projectInput text: ((task ifNotNil: [ task project ]) ifNil: [ '' ]).
 	idInput text: (task ifNil: [ '' ] ifNotNil: [ task id ]).
-	titleInput enabled: task isNotNil.
-	idInput enabled: task isNotNil.
-	projectInput enabled: task isNotNil.
 	itemsPresenter model: task.
 	errorLabel label: ''.
 	self updateStatus
@@ -567,11 +584,7 @@ NTTaskEditorPresenter >> updateStatus [
 	task := self model.
 	statusLabel label: ((task isNil or: [ task isOpen ])
 			 ifTrue: [ '' ]
-			 ifFalse: [ task status asString capitalized ]).
-	abandonButton label: ((task isNotNil and: [ task isAbandoned ])
-			 ifTrue: [ 'Reopen' ]
-			 ifFalse: [ 'Abandon' ]).
-	abandonButton enabled: (task isNotNil and: [ task isFinished not ])
+			 ifFalse: [ task status asString capitalized ])
 ]
 
 { #category : 'actions' }

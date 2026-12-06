@@ -14,6 +14,18 @@ NTTasksPresenterTest >> presenter [
 	^ NTTasksPresenter newApplication: application model: repository
 ]
 
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testAbandonAndReopenFromTheTree [
+
+	| presenter task |
+	presenter := self presenter.
+	task := presenter newTaskTitled: 'Week'.
+	presenter toggleAbandonSelectedTask.
+	self assert: task isAbandoned.
+	presenter toggleAbandonSelectedTask.
+	self assert: task isOpen
+]
+
 { #category : 'tests' }
 NTTasksPresenterTest >> testChildrenOfClosedProject [
 
@@ -173,6 +185,19 @@ NTTasksPresenterTest >> testNoClosedProjectWithoutClosedTasks [
 	self assert: presenter roots asArray equals: #( 'Pharo' )
 ]
 
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testNotesButtonIsFirstAndRunsTheBlock [
+
+	| presenter asked button |
+	presenter := self presenter.
+	asked := false.
+	presenter whenNotesRequestedDo: [ asked := true ].
+	button := (presenter instVarNamed: 'toolbar') items first.
+	self assert: button label equals: 'Notes'.
+	button performAction.
+	self assert: asked
+]
+
 { #category : 'tests' }
 NTTasksPresenterTest >> testOpenAndClose [
 
@@ -229,6 +254,49 @@ NTTasksPresenterTest >> testRootsAreProjectsThenClosedProject [
 	self finishedTask: 'Move office' project: 'Admin'.
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	self assert: presenter roots asArray equals: #( 'Pharo' 'Research' 'No project' 'Finished / Abandoned' )
+]
+
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testSaveInEmptyEditorCreatesTaskList [
+
+	| presenter editor task |
+	presenter := self presenter.
+	presenter startNewTask.
+	editor := presenter editor.
+	editor titleInput text: 'Groceries'.
+	editor projectInput text: 'Home'.
+	editor textPresenter text: '- milk'.
+	editor save.
+	task := repository taskWithId: 'Groceries'.
+	self assert: task project equals: 'Home'.
+	self assert: task items size equals: 1.
+	self assert: presenter selectedTask identicalTo: task
+]
+
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testSaveInEmptyEditorNeedsAName [
+
+	| presenter count |
+	presenter := self presenter.
+	count := repository tasks size.
+	presenter startNewTask.
+	presenter editor textPresenter text: '- milk'.
+	presenter editor save.
+	self assert: repository tasks size equals: count.
+	self assert: (presenter editor errorLabel label includesSubstring: 'name')
+]
+
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testSearchFiltersTheTaskLists [
+
+	| presenter |
+	presenter := self presenter.
+	self newTask: 'Groceries' project: 'Home' items: #( 'milk' ).
+	self newTask: 'Paper' project: 'Research' items: #( 'intro' ).
+	presenter searchInput text: 'MILK'.
+	self assert: presenter roots asArray equals: #( 'Home' ).
+	presenter searchInput text: ''.
+	self assert: presenter roots size equals: 2
 ]
 
 { #category : 'tests' }
