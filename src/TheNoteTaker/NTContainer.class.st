@@ -25,13 +25,6 @@ Class {
 	#tag : 'Core'
 }
 
-{ #category : 'accessing' }
-NTContainer class >> tasksFolderName [
-	"The subfolder of the notes folder holding the task lists: they are not notes"
-
-	^ 'Tasks'
-]
-
 { #category : 'adding - notes' }
 NTContainer >> addNote: aNTNoteObject [
 
@@ -123,8 +116,11 @@ NTContainer >> initialize [
 	self rawTags: OrderedCollection new
 ]
 
-{ #category : 'private - loading' }
+{ #category : 'testing' }
 NTContainer >> isNoteFile: aFileReference [
+	"Text and Markdown files are notes, but the task lists that may share the folder (ending with .tasks.md, see NTTaskRepository class>>#taskFileSuffix)"
+
+	(aFileReference basename asLowercase endsWith: '.tasks.md') ifTrue: [ ^ false ].
 	^ #( 'txt' 'md' 'text' ) includes: aFileReference extension asLowercase
 ]
 
@@ -168,7 +164,7 @@ NTContainer >> loadMetaData: aString for: aNTNote [
 { #category : 'private' }
 NTContainer >> noteFilesIn: aFolder do: aBlock [
 	"Evaluate aBlock with each note file in aFolder and its subfolders.
-	Trash, history and task list folders and folders that cannot be read are skipped"
+	Trash and history folders and folders that cannot be read are skipped"
 
 	| entries |
 	entries := [ aFolder children ]
@@ -179,7 +175,6 @@ NTContainer >> noteFilesIn: aFolder do: aBlock [
 				ifTrue: [
 						({
 							 self trashFolderName.
-							 self tasksFolderName.
 							 NTNote historyFolderName } includes: each basename) ifFalse: [ self noteFilesIn: each do: aBlock ] ]
 				ifFalse: [ (self isNoteFile: each) ifTrue: [ aBlock value: each ] ] ]
 ]
@@ -294,13 +289,6 @@ NTContainer >> tagsNameMatching: aString [
 	| pattern |
 	pattern := '*' , aString , '*'.
 	^ self tags select: [ :n | pattern match: n tagName ]
-]
-
-{ #category : 'accessing' }
-NTContainer >> tasksFolderName [
-	"The subfolder of the notes folder holding the task lists: they are not notes"
-
-	^ 'Tasks'
 ]
 
 { #category : 'removing - notes' }

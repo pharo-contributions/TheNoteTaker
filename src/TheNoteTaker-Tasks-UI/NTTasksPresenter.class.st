@@ -304,7 +304,7 @@ NTTasksPresenter >> refreshViews [
 
 { #category : 'actions' }
 NTTasksPresenter >> reload [
-	"Read the task files and views.md again, for instance after a git pull."
+	"Read the task files and views.tasks.md again, for instance after a git pull."
 
 	| selected |
 	selected := self selectedTask.
@@ -590,7 +590,7 @@ NTTasksPresenter >> viewsList [
 { #category : 'views' }
 NTTasksPresenter >> viewsTitle [
 
-	^ self model viewsError ifNil: [ 'Views' ] ifNotNil: [ :error | 'Views (views.md not read: {1})' format: { error messageText } ]
+	^ self model viewsError ifNil: [ 'Views' ] ifNotNil: [ :error | 'Views ({1} not read: {2})' format: { NTTaskRepository viewsFileName. error messageText } ]
 ]
 
 { #category : 'events' }

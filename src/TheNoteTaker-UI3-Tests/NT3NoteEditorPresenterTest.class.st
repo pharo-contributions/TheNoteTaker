@@ -194,6 +194,15 @@ NT3NoteEditorPresenterTest >> testTypingIsAnnounced [
 	self assert: edited identicalTo: note
 ]
 
+{ #category : 'tests - task links' }
+NT3NoteEditorPresenterTest >> testTypingTheParenthesisOfATaskLinkIsDetected [
+
+	self assert: (editor linkPrefixJustTyped: 'a @task(b' after: 'a @taskb').
+	self assert: (editor linkPrefixJustTyped: 'a @task(' after: 'a @task').
+	self deny: (editor linkPrefixJustTyped: 'a @task(x' after: 'a @task(').
+	self deny: (editor linkPrefixJustTyped: 'a (b' after: 'a b')
+]
+
 { #category : 'tests' }
 NT3NoteEditorPresenterTest >> testTypingUpdatesTheMatches [
 

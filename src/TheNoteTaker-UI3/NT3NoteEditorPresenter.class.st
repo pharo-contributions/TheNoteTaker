@@ -201,12 +201,13 @@ NT3NoteEditorPresenter >> linkClickActionFor: aTaskLink [
 
 { #category : 'task links' }
 NT3NoteEditorPresenter >> linkPrefixJustTyped: newContents after: oldContents [
-	"Answer whether the edit from oldContents to newContents typed the ( of @task( at the cursor"
+	"Answer whether the edit from oldContents to newContents typed the ( of @task(.
+	The typed position is found by comparing the texts: the editor announces the change before it moves its cursor"
 
-	| position |
+	| index |
 	newContents size = (oldContents size + 1) ifFalse: [ ^ false ].
-	position := textEditor cursorPositionIndex ifNil: [ ^ false ].
-	^ (NTTaskLink partialIdBefore: position in: newContents) = ''
+	index := (1 to: oldContents size) detect: [ :i | (oldContents at: i) ~= (newContents at: i) ] ifNone: [ newContents size ].
+	^ (newContents at: index) = $( and: [ (NTTaskLink partialIdBefore: index + 1 in: newContents) = '' ]
 ]
 
 { #category : 'accessing' }
@@ -272,7 +273,6 @@ NT3NoteEditorPresenter >> requestLinkCompletion [
 	"@task( was just typed: choose a task list to complete the link with"
 
 	self newTaskLinkChooser
-		filter: ((NTTaskLink partialIdBefore: textEditor cursorPositionIndex in: textEditor text asString) ifNil: [ '' ]);
 		whenChosenDo: [ :task | self completeLinkWith: task ];
 		openDialog
 ]

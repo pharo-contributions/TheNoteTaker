@@ -69,7 +69,7 @@ NTTasksPresenterTest >> testDeleteSelectedView [
 	presenter deleteSelectedView.
 	self deny: (presenter viewsList items includes: today).
 	self assert: (repository views viewNamed: 'Today') isNil.
-	self deny: ((repository folder / 'views.md') contents includesSubstring: '"Today"').
+	self deny: ((repository folder / 'views.tasks.md') contents includesSubstring: '"Today"').
 	self assert: presenter detailPresenter equals: presenter editor
 ]
 
@@ -108,7 +108,7 @@ NTTasksPresenterTest >> testEditViewFromForm [
 	self assert: form accept.
 	self assert: (presenter displayStringOfView: today) equals: 'Now  0'.
 	self assert: presenter viewPresenter titleLabel label equals: 'Now  (0)'.
-	self assert: ((repository folder / 'views.md') contents includesSubstring: '"Now"')
+	self assert: ((repository folder / 'views.tasks.md') contents includesSubstring: '"Now"')
 ]
 
 { #category : 'tests' }
@@ -139,6 +139,62 @@ NTTasksPresenterTest >> testInvalidTextEditKeepsTheTask [
 	self assert: presenter editor model identicalTo: release.
 	self assert: presenter editor textPresenter text asString equals: '- [ ] b @due(2026'.
 	self assert: release items size equals: 1
+]
+
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testNewListKeepsTheSelectedList [
+
+	| presenter first second |
+	first := self newTask: 'First' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter selectTask: first.
+	presenter editor titleInput text: 'Second'.
+	presenter editor projectInput text: 'Research'.
+	presenter editor newListButton performAction.
+	self assert: first title equals: 'First'.
+	self assert: first project equals: 'Pharo'.
+	self assert: first items size equals: 1.
+	second := repository taskWithId: 'Second'.
+	self assert: second project equals: 'Research'.
+	self assert: second items isEmpty.
+	self assert: presenter selectedTask identicalTo: second
+]
+
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testNewListNeedsAName [
+
+	| presenter count |
+	presenter := self presenter.
+	count := repository tasks size.
+	presenter editor newListButton performAction.
+	self assert: repository tasks size equals: count.
+	self assert: (presenter editor errorLabel label includesSubstring: 'name')
+]
+
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testNewListSavesTheTextOfTheSelectedList [
+
+	| presenter first |
+	first := self newTask: 'First' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter selectTask: first.
+	presenter editor textPresenter text: '- a
+- b'.
+	presenter editor titleInput text: 'Second'.
+	presenter editor newListButton performAction.
+	self assert: first items size equals: 2
+]
+
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testNewListWithoutProjectIsUnsorted [
+
+	| presenter task |
+	presenter := self presenter.
+	presenter editor titleInput text: 'Groceries'.
+	presenter editor newListButton performAction.
+	task := repository taskWithId: 'Groceries'.
+	self assert: task project isNil.
+	self assert: (presenter childrenOf: NTTask unsortedProjectName) asArray equals: { task }
 ]
 
 { #category : 'tests - new layout' }
@@ -186,7 +242,7 @@ NTTasksPresenterTest >> testNewViewFromForm [
 	self assert: form accept.
 	self assert: presenter viewsList items last name equals: 'Pharo only'.
 	self assert: presenter viewsList selectedItem name equals: 'Pharo only'.
-	self assert: ((repository folder / 'views.md') contents includesSubstring: '"Pharo only"')
+	self assert: ((repository folder / 'views.tasks.md') contents includesSubstring: '"Pharo only"')
 ]
 
 { #category : 'tests' }
@@ -229,7 +285,7 @@ NTTasksPresenterTest >> testReloadReadsNewFiles [
 	| presenter |
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	repository folder ensureCreateDirectory.
-	repository folder / '2026-11-07_call.md' writeStreamDo: [ :stream | stream nextPutAll: '- [ ] Call Bob' ].
+	repository folder / '2026-11-07_call.tasks.md' writeStreamDo: [ :stream | stream nextPutAll: '- [ ] Call Bob' ].
 	presenter reload.
 	self assert: presenter roots asArray equals: #( 'No project' )
 ]
@@ -240,7 +296,7 @@ NTTasksPresenterTest >> testReloadRereadsViews [
 	| presenter |
 	presenter := self presenter.
 	repository folder ensureCreateDirectory.
-	repository folder / 'views.md' writeStreamDo: [ :s | s nextPutAll: '{ "views" : [ { "name" : "Mine" } ] }' ].
+	repository folder / 'views.tasks.md' writeStreamDo: [ :s | s nextPutAll: '{ "views" : [ { "name" : "Mine" } ] }' ].
 	presenter reload.
 	self assert: (presenter viewsList items collect: [ :each | each name ] as: Array) equals: #( 'Mine' )
 ]
@@ -427,10 +483,10 @@ NTTasksPresenterTest >> testUnreadableViewsFileIsReported [
 
 	| presenter |
 	repository folder ensureCreateDirectory.
-	repository folder / 'views.md' writeStreamDo: [ :s | s nextPutAll: '{ "views" : [ { "period" : "today" } ] }' ].
+	repository folder / 'views.tasks.md' writeStreamDo: [ :s | s nextPutAll: '{ "views" : [ { "period" : "today" } ] }' ].
 	repository reload.
 	presenter := self presenter.
-	self assert: presenter viewsLabel label equals: 'Views (views.md not read: a view has no name)'
+	self assert: presenter viewsLabel label equals: 'Views (views.tasks.md not read: a view has no name)'
 ]
 
 { #category : 'tests - views' }

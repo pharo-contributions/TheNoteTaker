@@ -47,6 +47,10 @@ See `NTTaskRepository class >> #exampleInMemory`.
 
 - New task lists get their title as id, followed by a number when it is taken (`uniqueIdFor:`); saving fixes the id of a task list that had none.
 - `taskWithId:` finds a task list by id, ignoring case, for links from notes; `isId:takenBy:` checks that an id is free.
+
+## Files
+
+Task files end with `.tasks.md` (`taskFileSuffix`), and the views are in `views.tasks.md`: the folder can be the notes folder, whose loader skips these files (`NTContainer>>#isNoteFile:`), and I read only them.
 "
 Class {
 	#name : 'NTTaskRepository',
@@ -85,12 +89,25 @@ NTTaskRepository class >> exampleInMemory [
 	^ repository
 ]
 
+{ #category : 'testing' }
+NTTaskRepository class >> isTaskFile: aFileReference [
+
+	^ aFileReference basename asLowercase endsWith: self taskFileSuffix
+]
+
 { #category : 'instance creation' }
 NTTaskRepository class >> on: aFolderReference [
 
 	^ self new
 		  folder: aFolderReference;
 		  yourself
+]
+
+{ #category : 'accessing' }
+NTTaskRepository class >> taskFileSuffix [
+	"Task files end with .tasks.md: they can share their folder with the notes, which skip them (NTContainer>>#isNoteFile:)"
+
+	^ '.tasks.md'
 ]
 
 { #category : 'accessing' }
@@ -101,9 +118,9 @@ NTTaskRepository class >> untitledName [
 
 { #category : 'accessing' }
 NTTaskRepository class >> viewsFileName [
-	"The file of the folder that holds view configurations, not a task."
+	"The file of the folder that holds view configurations, not a task. It ends like the task files, so that the notes skip it too"
 
-	^ 'views.md'
+	^ 'views.tasks.md'
 ]
 
 { #category : 'queries' }
@@ -202,19 +219,17 @@ NTTaskRepository >> loadViews [
 
 { #category : 'private' }
 NTTaskRepository >> newFileForTitle: aString on: aDate [
-	"Answer an unused file named yyyy-mm-dd_words_of_the_title.md, adding _2, _3... when the name is taken."
+	"Answer an unused file named yyyy-mm-dd_words_of_the_title.tasks.md, adding _2, _3... when the name is taken."
 
 	| base file counter |
 	base := '{1}_{2}' format: {
 			        aDate yyyymmdd.
 			        (self fileWordsOf: aString) }.
-	file := folder / ('{1}.md' format: { base }).
+	file := folder / (base , self class taskFileSuffix).
 	counter := 1.
 	[ self isFileTaken: file ] whileTrue: [
 			counter := counter + 1.
-			file := folder / ('{1}_{2}.md' format: {
-					         base.
-					         counter }) ].
+			file := folder / (base , '_' , counter printString , self class taskFileSuffix) ].
 	^ file
 ]
 
@@ -278,7 +293,7 @@ NTTaskRepository >> projectNames [
 
 { #category : 'loading' }
 NTTaskRepository >> reload [
-	"Read every task file of the folder again, and views.md on next use."
+	"Read every task file of the folder again, and views.tasks.md on next use."
 
 	views := nil.
 	self loadTasks
@@ -317,7 +332,7 @@ NTTaskRepository >> save: aTask at: aDateAndTime [
 
 { #category : 'views' }
 NTTaskRepository >> saveViews [
-	"Write the views in views.md."
+	"Write the views in views.tasks.md."
 
 	folder ensureCreateDirectory.
 	self viewsFile ensureDelete.
@@ -325,10 +340,11 @@ NTTaskRepository >> saveViews [
 	viewsError := nil
 ]
 
-{ #category : 'loading' }
+{ #category : 'private' }
 NTTaskRepository >> taskFiles [
+	"The task files of the folder: those ending with .tasks.md, but the views file. The notes of the folder are left alone"
 
-	^ folder files select: [ :each | each extension = 'md' and: [ each basename ~= self class viewsFileName ] ]
+	^ folder files select: [ :each | (self class isTaskFile: each) and: [ each basename ~= self class viewsFileName ] ]
 ]
 
 { #category : 'ids' }
@@ -368,14 +384,14 @@ NTTaskRepository >> unreadableFiles [
 
 { #category : 'views' }
 NTTaskRepository >> views [
-	"Answer the views of the folder, read from views.md, or the default views when there is no views.md or it cannot be read (see viewsError)."
+	"Answer the views of the folder, read from views.tasks.md, or the default views when there is no views.tasks.md or it cannot be read (see viewsError)."
 
 	^ views ifNil: [ views := self loadViews ]
 ]
 
 { #category : 'views' }
 NTTaskRepository >> viewsError [
-	"Answer the NTViewsFormatError of views.md when it could not be read, or nil."
+	"Answer the NTViewsFormatError of views.tasks.md when it could not be read, or nil."
 
 	^ viewsError
 ]
