@@ -34,6 +34,7 @@ NT3NoteTakerPresenter example open
 - `searchInput`: an `SpSearchInputFieldPresenter`; `noteList`, `editor`: the notes list and editor, laid out in `notesPane`.
 - `folderButton`, `switchButton`: the buttons beside the search bar.
 - `tasksPane`: the `NTTasksPresenter`, nil until the tasks are first shown.
+- Tab goes through the pane shown (`presentersInFocusOrder`): the search bar, then the notes list, tag bar and editor, or the tasks pane.
 - `contentLayout`: the box below the search bar, holding `notesPane` or `tasksPane`. The notes are wrapped in the presenter `notesPane` because a box can show again a presenter taken out of it, not a layout.
 - `tagsAction`: the `SpAction` of the list (context menu and Cmd+T), enabled when notes are selected.
 - `listedState`: the title and unsaved mark of the edited note as the list shows them, to refresh it only when they change.
@@ -337,6 +338,17 @@ NT3NoteTakerPresenter >> openOrCreateNote [
 		        ifNone: [ ^ self createNoteTitled: title ].
 	noteList selectNote: note.
 	editor textEditor takeKeyboardFocus
+]
+
+{ #category : 'private' }
+NT3NoteTakerPresenter >> presentersInFocusOrder [
+	"Tab goes through the pane shown: the notes (search bar, list, tag bar, editor) or the tasks"
+
+	self isShowingTasks ifTrue: [
+			^ {
+				  searchInput.
+				  tasksPane } ].
+	^ super presentersInFocusOrder
 ]
 
 { #category : 'accessing' }

@@ -399,6 +399,21 @@ NT3NoteTakerPresenterTest >> testSwitchTwiceShowsTheNotesAgain [
 	self assert: presenter switchButton help equals: 'Show the tasks'
 ]
 
+{ #category : 'tests - tasks' }
+NT3NoteTakerPresenterTest >> testTabGoesFromTitleToProjectToTextWithTheTasks [
+
+	| order editor title |
+	self useDemoTasks.
+	presenter switchPane.
+	editor := presenter tasksPane editor.
+	order := presenter allPresentersInFocusOrder.
+	title := order indexOf: editor titleInput.
+	self assert: title > 0.
+	self assert: (order at: title + 1) identicalTo: editor projectInput.
+	self assert: (order at: title + 2) identicalTo: editor textPresenter.
+	self deny: (order includes: presenter noteList noteList)
+]
+
 { #category : 'tests - tags' }
 NT3NoteTakerPresenterTest >> testTagChoiceIsOnTheSelectedNotes [
 

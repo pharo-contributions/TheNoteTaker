@@ -40,7 +40,8 @@ See `NTTaskEditorPresenter class >> #exampleInMemory`.
 ## Saving and focus
 
 - The Save button below the text and Cmd+S (the accept key of the text editor, announced by Spec as a submit) save what was typed: the title, project and id typed without Enter, then the text (`save`).
-- Tab goes from the title to the project, then to the text (`focusOrder`). The id field is reached with the mouse.
+- Tab goes from the title to the project, then to the text (`focusOrder`; my owners include me in theirs: `NTTasksPresenter` and `NT3NoteTakerPresenter>>#presentersInFocusOrder`). The id field is reached with the mouse.
+- The status label is empty while the task list is open; it says Finished (all items done) or Abandoned.
 - The id is what notes use to refer to the task list: its title by default. An empty id gives back the title; an id of another task list is refused, and the error line says so.
 "
 Class {
@@ -227,10 +228,10 @@ NTTaskEditorPresenter >> initializePresenters [
 	isShowingText := false.
 	isSwitchingPage := false.
 	titleInput := self newTextInput
-		              placeholder: 'Title, then Enter';
+		              placeholder: 'Task list name';
 		              yourself.
 	projectInput := self newTextInput
-		                placeholder: 'Project, then Enter';
+		                placeholder: 'Project';
 		                yourself.
 	idInput := self newTextInput
 		           placeholder: 'Id, to link from notes';
@@ -535,12 +536,15 @@ NTTaskEditorPresenter >> updatePresenter [
 	self showModelText
 ]
 
-{ #category : 'initialization' }
+{ #category : 'updating' }
 NTTaskEditorPresenter >> updateStatus [
+	"The status label only says when the task list is no longer open: Finished (all its items are done) or Abandoned"
 
 	| task |
 	task := self model.
-	statusLabel label: (task ifNil: [ '' ] ifNotNil: [ task status asString ]).
+	statusLabel label: ((task isNil or: [ task isOpen ])
+			 ifTrue: [ '' ]
+			 ifFalse: [ task status asString capitalized ]).
 	abandonButton label: ((task isNotNil and: [ task isAbandoned ])
 			 ifTrue: [ 'Reopen' ]
 			 ifFalse: [ 'Abandon' ]).

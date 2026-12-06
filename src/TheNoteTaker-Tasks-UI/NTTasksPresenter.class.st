@@ -199,6 +199,11 @@ NTTasksPresenter >> initializePresenters [
 	"the first model: of a presenter without model does not update it: give it one, so that each task selected is shown"
 	editor model: nil.
 	viewPresenter := self instantiate: NTItemViewPresenter.
+	"Tab goes through the views, the task lists, then the editor (title, project, text)"
+	self focusOrder
+		add: viewsList;
+		add: taskTree;
+		add: editor.
 	detailLayout := SpBoxLayout newTopToBottom
 		                add: editor;
 		                yourself
