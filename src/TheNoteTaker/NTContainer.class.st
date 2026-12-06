@@ -1,9 +1,17 @@
 "
 I am a container who hold notes and tags. Usually the list of tags does not have duplicates names.
 
-I can load a folder of notes and generates all the notes and their tags.
+I can load a folder of notes and generates all the notes and their tags. Loading skips the `.trash` and `.history` folders.
 
 I have methods to create notes and tags, and for searching by their contents/names.
+
+## Safety of the note files
+
+- `recoverInterruptedSavesIn:` finishes the saves interrupted between the steps of `NTNote>>#save`: a temporary file whose note file is missing becomes the note file, a temporary file next to its note file may be incomplete and is deleted.
+- When I load a note, I read its `id` and the fingerprint of its contents (`contentsHash`) from its metadata; a fingerprint not matching the contents marks the note as changed outside (`NTNote>>#hasChangedOutside`).
+- `giveNewIdsToCopies` gives a new id to the notes having the id of another one, as a copied file has. The original keeps its id: the note having a history, else the note with the oldest file.
+- `notesWithSameContents` answers the groups of notes having the same fingerprint, without comparing their contents.
+
 "
 Class {
 	#name : 'NTContainer',

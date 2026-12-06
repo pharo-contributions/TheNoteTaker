@@ -6,18 +6,20 @@ I am the application of the new TheNoteTaker UI (UI3): I open the note taker win
 - I hold the `NTContainer` of the notes and load it from the notes folder (`~/Documents/Notes` by default).
 - I know which notes have unsaved edits, save them some seconds after the last edit (`NTSettings>>#autosaveSeconds`, 10 by default), on demand, or all at once, and tell my listeners when a note is saved.
 - I follow the notes folder of my settings: when it changes (e.g. in the `NTSettingsPresenter` dialog), I save the unsaved notes, load the notes of the new folder and tell my listeners. I stop following the settings once my last window is closed, since `NTSettings default` outlives me.
+- I log each save in `.history/TheNoteTaker.log` of the notes folder: the fingerprint and size of the note before and after, and the history file keeping its previous version. When I load the notes, I first finish the saves that were interrupted, then log the notes changed outside the note taker or damaged, give a new id to the copied notes and log the notes having the same contents (`checkNotes`).
 - I keep the mode of the note list, whether it shows tags and the autosave delay in my `NTSettings`, and declare the styles of the UI3 presenters (`ntSeparator`, `ntDetail`, `ntTag` coloured with the theme `urlColor`).
 
 ## Collaborators:
 
-- `NTContainer` and `NTNote`: the notes; a note writes its own file (`save`).
+- `NTContainer` and `NTNote`: the notes; a note writes its own file and keeps its previous versions (`NTNote>>#save`, explained in the comment of `NTNote`).
+- `NTLog`: the log of the saves and checks.
 - `NT3Timer`: runs the autosave after a pause.
 - `NTSettings`: my settings (`NTSettings new` by default, `settings:` to share the persisted `NTSettings default`). The mode of the list is stored by its `NT3ListMode>>#settingName`.
 - `NT3NoteTakerPresenter`, `NT3NoteListPresenter`, `NT3NoteEditorPresenter`: the presenters I open and serve.
 
 ## Public API and Key Messages
 
-- `notesFolder` / `notesFolder:` (before `start`), `loadNotes`, `container`.
+- `notesFolder` / `notesFolder:` (before `start`), `loadNotes`, `checkNotes`, `container`, `log`.
 - `newNoteTitled:tagNames:` creates, adds and saves a note.
 - `tagNames`, `tagNotes:adding:removing:` adds and removes tags of several notes and saves them.
 - `noteEdited:`, `isUnsaved:`, `saveNote:`, `saveAll`, `whenNoteSavedDo:`.
@@ -36,6 +38,7 @@ NT3Application scriptStart
 - `container`: an `NTContainer`; `notesFolder`: a `FileReference` or `FileLocator`.
 - `unsavedNotes`: an `IdentitySet` of notes; `noteSavedBlocks` and `notesFolderChangedBlocks`: the listeners.
 - `autosaveTimer`: an `NT3Timer` (a manual timer in tests); `settings`: an `NTSettings`.
+- `log`: an `NTLog`, created on first use and forgotten when the notes folder changes.
 
 ### Implementation Points
 
