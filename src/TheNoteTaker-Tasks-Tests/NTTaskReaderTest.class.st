@@ -42,6 +42,14 @@ NTTaskReaderTest >> testBlankLinesBetweenItemsAreIgnored [
 	self assert: task items size equals: 2
 ]
 
+{ #category : 'tests - markdown' }
+NTTaskReaderTest >> testBulletIsWrittenAsACheckbox [
+
+	self
+		assert: (NTTaskWriter writeItemsOf: (NTTaskReader read: '- pass on server'))
+		equals: (NTTaskWriter writeItemsOf: (NTTaskReader read: '- [ ] pass on server'))
+]
+
 { #category : 'tests - errors' }
 NTTaskReaderTest >> testDescriptionBeforeFirstItemRaisesError [
 
@@ -78,6 +86,30 @@ NTTaskReaderTest >> testHashInsideWordIsNotTag [
 	self assert: item tags isEmpty
 ]
 
+{ #category : 'tests - markdown' }
+NTTaskReaderTest >> testHeadingAfterAnItemIsAnError [
+
+	| error |
+	error := [
+		         NTTaskReader read: '- pass on server
+## Later'.
+		         nil ]
+		         on: NTTaskParseError
+		         do: [ :e | e ].
+	self assert: error lineNumber equals: 2.
+	self assert: (error messageText includesSubstring: 'heading')
+]
+
+{ #category : 'tests - markdown' }
+NTTaskReaderTest >> testHeadingBeforeTheItemsIsTheTitle [
+
+	| task |
+	task := NTTaskReader read: '### Compleshion
+- pass on server'.
+	self assert: task title equals: 'Compleshion'.
+	self assert: task items size equals: 1
+]
+
 { #category : 'tests - errors' }
 NTTaskReaderTest >> testInvalidMetadataRaisesError [
 
@@ -90,14 +122,12 @@ NTTaskReaderTest >> testInvalidMetadataRaisesError [
 		raise: NTTaskParseError
 ]
 
-{ #category : 'tests - errors' }
-NTTaskReaderTest >> testItemWithoutCheckboxRaisesError [
+{ #category : 'tests' }
+NTTaskReaderTest >> testLineWithoutBulletRaisesError [
+	"A line that is neither an item, a bullet nor a heading cannot be read"
 
-	self
-		should: [
-				NTTaskReader read: (self text: '- Call Bob
-') ]
-		raise: NTTaskParseError
+	self should: [ NTTaskReader read: (self text: 'Call Bob') ] raise: NTTaskParseError.
+	self should: [ NTTaskReader read: (self text: '- ') ] raise: NTTaskParseError
 ]
 
 { #category : 'tests' }
@@ -112,6 +142,20 @@ not an item
 		         do: [ :e | e ].
 	self assert: error lineNumber equals: 2.
 	self assert: error line equals: 'not an item'
+]
+
+{ #category : 'tests - markdown' }
+NTTaskReaderTest >> testPlainBulletIsAnOpenItem [
+
+	| task |
+	task := NTTaskReader read: '- pass on server
+* sketch the paper @due(2026-11-20) #jot'.
+	self assert: task items size equals: 2.
+	self deny: task items first isDone.
+	self assert: task items first title equals: 'pass on server'.
+	self assert: task items second title equals: 'sketch the paper'.
+	self assert: task items second due equals: (Date year: 2026 month: 11 day: 20).
+	self assert: (task items second tags includes: 'jot')
 ]
 
 { #category : 'tests' }
@@ -295,6 +339,12 @@ NTTaskReaderTest >> testStaleOpenStatusBecomesFinished [
 ').
 	self assert: task isFinished.
 	self assert: task finishedDate equals: (Date year: 2026 month: 10 day: 21)
+]
+
+{ #category : 'tests - markdown' }
+NTTaskReaderTest >> testTagAloneIsNotAHeading [
+
+	self should: [ NTTaskReader read: '#jot' ] raise: NTTaskParseError
 ]
 
 { #category : 'tests - errors' }

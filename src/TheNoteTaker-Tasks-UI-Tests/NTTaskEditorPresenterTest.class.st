@@ -156,6 +156,23 @@ NTTaskEditorPresenterTest >> testListChangeRefreshesTheText [
 ]
 
 { #category : 'tests' }
+NTTaskEditorPresenterTest >> testMarkdownTextRenamesTheTaskAndAddsItems [
+
+	| task editor |
+	task := self newTask: 'Comp' section: 'Pharo' items: #(  ).
+	editor := self editorOn: task.
+	editor textPresenter text: '### Compleshion
+- pass on server
+- sketch the paper JOT'.
+	self assert: editor applyPendingText equals: #saved.
+	self assert: task title equals: 'Compleshion'.
+	self assert: editor titleInput text equals: 'Compleshion'.
+	self assert: task section equals: 'Pharo'.
+	self assert: (task items collect: [ :each | each title ]) asArray equals: #( 'pass on server' 'sketch the paper JOT' ).
+	self assert: editor textPresenter text asString equals: (NTTaskWriter writeItemsOf: task)
+]
+
+{ #category : 'tests' }
 NTTaskEditorPresenterTest >> testReopenFinishedTaskIsNotPossible [
 	"A finished task reopens by itself when an item is added or unticked."
 

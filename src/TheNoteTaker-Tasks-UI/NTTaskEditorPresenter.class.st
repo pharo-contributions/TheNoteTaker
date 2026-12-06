@@ -252,7 +252,7 @@ NTTaskEditorPresenter >> pageChangedTo: aPage [
 { #category : 'private - pages' }
 NTTaskEditorPresenter >> readTextIfInvalid: aBlock [
 	"Read the items of the Text tab into the model and save it; answer the model, or nil when there is none.
-	When the text cannot be read, show the error and answer the value of aBlock"
+	A Markdown heading before the items renames the task. When the text cannot be read, show the error and answer the value of aBlock"
 
 	| text parsed |
 	self model ifNil: [ ^ nil ].
@@ -265,6 +265,7 @@ NTTaskEditorPresenter >> readTextIfInvalid: aBlock [
 	shownText := text.
 	errorLabel label: ''.
 	self model replaceItemsFrom: parsed.
+	parsed title ifNotEmpty: [ :title | self model title: title ].
 	self updateFields.
 	self saveTask.
 	^ self model

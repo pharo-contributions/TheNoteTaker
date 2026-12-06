@@ -47,6 +47,13 @@ See `NTTaskReader class >> #exampleReader`.
 - Annotations start at a word beginning with `@` or `#`; words between annotations that are not annotations are appended to the title.
 - This reader will be replaced by a Microdown visitor once Microdown understands `[x]` and `@key(...)`; `NTTaskWriter` round-trip tests are the contract.
 - After reading, the task status is updated from the items (items win over a stale status, except `#abandoned`).
+
+## Markdown typed in the Text tab
+
+Besides the file format, I read what is natural to type:
+- a plain bullet, `- text` or `* text`, is an open item, written back as `- [ ] text`;
+- a Markdown heading (`# Title`, `### Title`) before the first item gives the title of the task; after an item it is an error.
+A line starting with `#` without a space after the `#` signs is not a heading (`#tag`).
 "
 Class {
 	#name : 'NTTaskReader',
@@ -151,12 +158,31 @@ NTTaskReader >> errorOn: aLine reason: aString [
 	^ NTTaskParseError signalLine: index text: aLine reason: aString
 ]
 
+{ #category : 'private - items' }
+NTTaskReader >> headingTextOf: aString [
+	"Answer the text of aString when it is a Markdown heading ('# Title', '### Title'), otherwise nil"
+
+	| level |
+	level := 0.
+	[ level < aString size and: [ (aString at: level + 1) = $# ] ] whileTrue: [ level := level + 1 ].
+	(level > 0 and: [ level < aString size and: [ (aString at: level + 1) = Character space ] ]) ifFalse: [ ^ nil ].
+	^ (aString allButFirst: level) trimBoth ifEmpty: [ nil ]
+]
+
 { #category : 'initialization' }
 NTTaskReader >> initialize [
 
 	super initialize.
 	lines := #(  ).
 	index := 1
+]
+
+{ #category : 'private - items' }
+NTTaskReader >> isBulletLine: aString [
+	"Answer whether aString is a plain Markdown bullet, '- text' or '* text', read as an open item"
+
+	^ aString size > 2 and: [
+		  ('-*' includes: aString first) and: [ (aString at: 2) = Character space and: [ (aString allButFirst: 2) trimBoth notEmpty ] ] ]
 ]
 
 { #category : 'private - items' }
@@ -218,13 +244,17 @@ NTTaskReader >> readAnnotationsFrom: aStream into: anItem on: aLine [
 
 { #category : 'reading' }
 NTTaskReader >> readItemLine: aString [
-	"Answer the item written on one checkbox line, such as '- [ ] Call Bob @due(2026-11-12) #admin'."
+	"Answer the item written on one checkbox line, such as '- [ ] Call Bob @due(2026-11-12) #admin', or on a plain bullet line, '- Call Bob', read as an open item."
 
 	| item stream |
-	(self isItemLine: aString) ifFalse: [ self errorOn: aString reason: 'item line "- [ ] title" expected' ].
 	item := NTTaskItem new.
-	item isDone: (aString at: 4) ~= Character space.
-	stream := (aString allButFirst: 5) trimBoth readStream.
+	(self isItemLine: aString)
+		ifTrue: [
+				item isDone: (aString at: 4) ~= Character space.
+				stream := (aString allButFirst: 5) trimBoth readStream ]
+		ifFalse: [
+				(self isBulletLine: aString) ifFalse: [ self errorOn: aString reason: 'item line "- [ ] title" or "- title" expected' ].
+				stream := (aString allButFirst: 2) trimBoth readStream ].
 	item title: (self readAnnotationsFrom: stream into: item on: aString).
 	item title ifEmpty: [ self errorOn: aString reason: 'item title expected' ].
 	^ item
@@ -232,7 +262,8 @@ NTTaskReader >> readItemLine: aString [
 
 { #category : 'private - items' }
 NTTaskReader >> readItems [
-	"Read the item lines and the indented description lines that follow each of them."
+	"Read the item lines and the indented description lines that follow each of them.
+	A Markdown heading before the first item gives the title of the task"
 
 	| item |
 	item := nil.
@@ -245,7 +276,10 @@ NTTaskReader >> readItems [
 						ifTrue: [
 								item ifNil: [ self errorOn: line reason: 'description without an item above it' ].
 								self addDescriptionLine: line to: item ]
-						ifFalse: [ item := task addItem: (self readItemLine: line) ] ] ]
+						ifFalse: [
+								(self headingTextOf: line) ifNil: [ item := task addItem: (self readItemLine: line) ] ifNotNil: [ :heading |
+										item ifNotNil: [ self errorOn: line reason: 'a heading gives the task title: it must come before the items' ].
+										task title: heading ] ] ] ]
 ]
 
 { #category : 'private - items' }
