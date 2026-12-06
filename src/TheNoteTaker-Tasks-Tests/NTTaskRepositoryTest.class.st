@@ -38,6 +38,19 @@ NTTaskRepositoryTest >> setUp [
 ]
 
 { #category : 'tests' }
+NTTaskRepositoryTest >> testAllProjectsIncludesClosedTaskLists [
+
+	| closed |
+	(repository newTaskTitled: 'A') project: 'Pharo'.
+	closed := repository newTaskTitled: 'B'.
+	closed
+		project: 'Admin';
+		abandon.
+	repository newTaskTitled: 'C'.
+	self assert: repository allProjects asArray equals: #( 'Admin' 'Pharo' )
+]
+
+{ #category : 'tests' }
 NTTaskRepositoryTest >> testAllTags [
 
 	| a b |

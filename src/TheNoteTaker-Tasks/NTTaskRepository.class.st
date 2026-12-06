@@ -107,6 +107,14 @@ NTTaskRepository class >> viewsFileName [
 ]
 
 { #category : 'queries' }
+NTTaskRepository >> allProjects [
+	"Answer the projects given to task lists, open or closed, alphabetically: the projects to complete a project name with"
+
+	^ (self tasks collect: [ :each | each project ] thenSelect: [ :each | each isNotNil and: [ each isNotEmpty ] ]) asSet asArray
+		  sort
+]
+
+{ #category : 'queries' }
 NTTaskRepository >> allTags [
 
 	^ (self tasks flatCollect: [ :each | each allTags ]) asSet asArray sort

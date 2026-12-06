@@ -41,6 +41,7 @@ See `NTTaskEditorPresenter class >> #exampleInMemory`.
 
 - The Save button below the text and Cmd+S (the accept key of the text editor, announced by Spec as a submit) save what was typed: the title, project and id typed without Enter, then the text (`save`).
 - Tab goes from the title to the project, then to the text (`focusOrder`; my owners include me in theirs: `NTTasksPresenter` and `NT3NoteTakerPresenter>>#presentersInFocusOrder`). The id field is reached with the mouse.
+- The project field completes the name being typed with the projects of the task lists (`projectCompletion`, `NTTaskRepository>>#allProjects`), matching any part of their name, ignoring case.
 - The status label is empty while the task list is open; it says Finished (all items done) or Abandoned.
 - The id is what notes use to refer to the task list: its title by default. An empty id gives back the title; an id of another task list is refused, and the error line says so.
 "
@@ -232,6 +233,7 @@ NTTaskEditorPresenter >> initializePresenters [
 		              yourself.
 	projectInput := self newTextInput
 		                placeholder: 'Project';
+		                entryCompletion: self projectCompletion;
 		                yourself.
 	idInput := self newTextInput
 		           placeholder: 'Id, to link from notes';
@@ -337,10 +339,31 @@ NTTaskEditorPresenter >> pageChangedTo: aPage [
 	isShowingText ifTrue: [ self leaveTextPage ]
 ]
 
+{ #category : 'initialization' }
+NTTaskEditorPresenter >> projectCompletion [
+	"Complete the project being typed with the projects of the other task lists, matching any part of their name, ignoring case"
+
+	^ EntryCompletion new
+		  dataSourceBlock: [ :text | self projectsMatching: text ];
+		  filterBlock: [ :project :text | true ];
+		  chooseBlock: [ :project | projectInput text: project ];
+		  yourself
+]
+
 { #category : 'accessing' }
 NTTaskEditorPresenter >> projectInput [
 
 	^ projectInput
+]
+
+{ #category : 'private' }
+NTTaskEditorPresenter >> projectsMatching: aString [
+	"Answer the existing projects whose name includes aString, ignoring case; all of them when aString is empty"
+
+	| typed |
+	repository ifNil: [ ^ #(  ) ].
+	typed := aString asString trimBoth.
+	^ repository allProjects select: [ :each | typed isEmpty or: [ each includesSubstring: typed caseSensitive: false ] ]
 ]
 
 { #category : 'private - pages' }

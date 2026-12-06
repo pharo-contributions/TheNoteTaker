@@ -215,6 +215,19 @@ NTTaskEditorPresenterTest >> testListChangeRefreshesTheText [
 ]
 
 { #category : 'tests' }
+NTTaskEditorPresenterTest >> testProjectCompletionProposesExistingProjects [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	self newTask: 'Write paper' project: 'Research' items: #( 'b' ).
+	self newTask: 'Buy cables' project: nil items: #( 'c' ).
+	editor := self editorOn: task.
+	self assert: (editor projectsMatching: '') asArray equals: #( 'Pharo' 'Research' ).
+	self assert: (editor projectsMatching: 'res') asArray equals: #( 'Research' ).
+	self assert: (editor projectsMatching: 'HAR') asArray equals: #( 'Pharo' )
+]
+
+{ #category : 'tests' }
 NTTaskEditorPresenterTest >> testReopenFinishedTaskIsNotPossible [
 	"A finished task reopens by itself when an item is added or unticked."
 
