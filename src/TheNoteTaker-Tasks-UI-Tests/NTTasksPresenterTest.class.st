@@ -141,6 +141,19 @@ NTTasksPresenterTest >> testInvalidTextEditKeepsTheTask [
 	self assert: release items size equals: 1
 ]
 
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testNewTaskListTakesTheProjectOfTheSelectedList [
+
+	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter selectTask: task.
+	presenter startNewTask.
+	self assert: presenter editor model isNil.
+	self assert: presenter editor projectInput text equals: 'Pharo'.
+	self assert: presenter editor titleInput text isEmpty
+]
+
 { #category : 'tests' }
 NTTasksPresenterTest >> testNewTaskTitled [
 

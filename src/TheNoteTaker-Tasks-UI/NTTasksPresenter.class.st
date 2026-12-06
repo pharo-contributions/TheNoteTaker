@@ -405,6 +405,18 @@ NTTasksPresenter >> selectView: aView [
 	viewsList selectItem: aView
 ]
 
+{ #category : 'accessing' }
+NTTasksPresenter >> selectedProject [
+	"Answer the project of the task list selected, or the project selected, or nil (no project, or the closed task lists)"
+
+	| node |
+	node := taskTree selectedItem ifNil: [ ^ nil ].
+	node isString ifFalse: [ ^ node project ].
+	^ (node = NTTask unsortedProjectName or: [ node = NTTask closedProjectName ])
+		  ifTrue: [ nil ]
+		  ifFalse: [ node ]
+]
+
 { #category : 'actions' }
 NTTasksPresenter >> selectedTask [
 
@@ -428,11 +440,14 @@ NTTasksPresenter >> showDetail: aPresenter [
 
 { #category : 'actions' }
 NTTasksPresenter >> startNewTask [
-	"Empty the editor for a new task list, created when it is saved; the edit of the task list shown is applied first"
+	"Empty the editor for a new task list, created when it is saved, in the project of the task list or project selected; the edit of the task list shown is applied first"
 
+	| project |
+	project := self selectedProject.
 	self applyPendingText ifFalse: [ ^ self ].
 	taskTree unselectAll.
 	editor model: nil.
+	editor projectInput text: (project ifNil: [ '' ]).
 	self showDetail: editor.
 	editor titleInput takeKeyboardFocus
 ]
@@ -468,17 +483,19 @@ NTTasksPresenter >> taskListActions [
 		  yourself
 ]
 
-{ #category : 'views' }
+{ #category : 'actions' }
 NTTasksPresenter >> taskSelected: aTaskOrNil [
 	"Selecting a project shows no task but keeps a selected view on the right.
-	The pending Text edit of the task shown is applied first; when its text cannot be read, that task is selected again"
+	The pending Text edit of the task shown is applied first; when its text cannot be read, that task is selected again.
+	A task list selected gets the focus in its name"
 
 	aTaskOrNil == editor model ifFalse: [
 			self applyPendingText ifFalse: [ ^ self selectAgainEditedTask ].
 			editor model: aTaskOrNil ].
 	aTaskOrNil ifNil: [ ^ self ].
 	viewsList unselectAll.
-	self showDetail: editor
+	self showDetail: editor.
+	editor titleInput takeKeyboardFocus
 ]
 
 { #category : 'accessing' }
