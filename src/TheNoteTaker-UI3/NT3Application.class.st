@@ -319,8 +319,10 @@ NT3Application >> notesFolder [
 
 { #category : 'accessing' }
 NT3Application >> notesFolder: aFolder [
+	"The task lists are in a subfolder of the notes folder: they follow it, unless a repository was given"
 
-	notesFolder := aFolder
+	notesFolder := aFolder.
+	tasksRepository := nil
 ]
 
 { #category : 'notes' }
@@ -488,11 +490,18 @@ NT3Application >> tagNotes: aCollectionOfNotes adding: addedTagNames removing: r
 			self saveNote: note ]
 ]
 
-{ #category : 'tasks' }
-NT3Application >> tasksRepository [
-	"Answer the repository of the tasks shown in the tasks pane: the tasks folder of the todo part (`NTTasksApplication tasksFolder`), unless another one was given"
+{ #category : 'accessing' }
+NT3Application >> tasksFolder [
+	"Answer the folder of the task lists: the Tasks subfolder of the notes folder, skipped when the notes are read"
 
-	^ tasksRepository ifNil: [ tasksRepository := NTTaskRepository on: NTTasksApplication tasksFolder asFileReference ]
+	^ self notesFolder asFileReference / NTContainer tasksFolderName
+]
+
+{ #category : 'accessing' }
+NT3Application >> tasksRepository [
+	"Answer the repository of the tasks shown in the tasks pane: the task lists of the tasks folder, in the notes folder, unless another one was given"
+
+	^ tasksRepository ifNil: [ tasksRepository := NTTaskRepository on: self tasksFolder ]
 ]
 
 { #category : 'tasks' }

@@ -90,6 +90,30 @@ NT3NoteEditorPresenterTest >> testNextMatchSelectsIt [
 	self assert: editor textEditor selectionInterval equals: (13 to: 16)
 ]
 
+{ #category : 'tests - task links' }
+NT3NoteEditorPresenterTest >> testOpenTaskLinkGivesTheTaskList [
+
+	| opened week |
+	week := application tasksRepository newTaskTitled: 'Week'.
+	editor note: note.
+	editor whenTaskLinkOpenedDo: [ :task | opened := task ].
+	editor openTaskLink: (NTTaskLink id: 'week' interval: (1 to: 12)).
+	self assert: opened identicalTo: week
+]
+
+{ #category : 'tests - task links' }
+NT3NoteEditorPresenterTest >> testOpenUnknownTaskLinkOpensNothing [
+
+	| opened |
+	opened := nil.
+	editor note: note.
+	editor whenTaskLinkOpenedDo: [ :task | opened := task ].
+	[ editor openTaskLink: (NTTaskLink id: 'nothing' interval: (1 to: 15)) ]
+		on: ProvideAnswerNotification , Notification
+		do: [ :notification | notification resume ].
+	self assert: opened isNil
+]
+
 { #category : 'tests' }
 NT3NoteEditorPresenterTest >> testPreviousMatchSelectsIt [
 
@@ -131,6 +155,20 @@ NT3NoteEditorPresenterTest >> testShowsTheContentsOfTheNote [
 	editor note: note.
 	self assert: editor textEditor text equals: note contents.
 	self assert: editor textEditor isEditable
+]
+
+{ #category : 'tests - task links' }
+NT3NoteEditorPresenterTest >> testTaskLinkChooserFiltersAndChooses [
+
+	| chooser chosen week |
+	week := application tasksRepository newTaskTitled: 'Week'.
+	application tasksRepository newTaskTitled: 'Paper'.
+	chooser := editor newTaskLinkChooser.
+	chooser whenChosenDo: [ :task | chosen := task ].
+	chooser filter: 'WE'.
+	self assert: chooser taskList items asArray equals: { week }.
+	chooser choose.
+	self assert: chosen identicalTo: week
 ]
 
 { #category : 'tests' }

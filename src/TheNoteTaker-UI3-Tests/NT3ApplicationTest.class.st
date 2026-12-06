@@ -552,6 +552,16 @@ NT3ApplicationTest >> testTagStyleIsDeclared [
 	self assert: (style properties collect: [ :each | each class name ] as: Set) equals: #( #SpFontStyle #SpDrawStyle ) asSet
 ]
 
+{ #category : 'tests' }
+NT3ApplicationTest >> testTaskListsAreInTheNotesFolder [
+
+	| app folder |
+	folder := FileSystem memory root / 'notes'.
+	app := NT3Application new.
+	app notesFolder: folder.
+	self assert: app tasksRepository folder equals: folder / 'Tasks'
+]
+
 { #category : 'tests - menu' }
 NT3ApplicationTest >> testWorldMenuItemIsInToolsAfterTheOtherNoteTakers [
 

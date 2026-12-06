@@ -25,6 +25,13 @@ Class {
 	#tag : 'Core'
 }
 
+{ #category : 'accessing' }
+NTContainer class >> tasksFolderName [
+	"The subfolder of the notes folder holding the task lists: they are not notes"
+
+	^ 'Tasks'
+]
+
 { #category : 'adding - notes' }
 NTContainer >> addNote: aNTNoteObject [
 
@@ -158,10 +165,10 @@ NTContainer >> loadMetaData: aString for: aNTNote [
 		(self ensureTagNamed: each) addNote: aNTNote ]
 ]
 
-{ #category : 'private - loading' }
+{ #category : 'private' }
 NTContainer >> noteFilesIn: aFolder do: aBlock [
 	"Evaluate aBlock with each note file in aFolder and its subfolders.
-	Trash and history folders and folders that cannot be read are skipped"
+	Trash, history and task list folders and folders that cannot be read are skipped"
 
 	| entries |
 	entries := [ aFolder children ]
@@ -172,6 +179,7 @@ NTContainer >> noteFilesIn: aFolder do: aBlock [
 				ifTrue: [
 						({
 							 self trashFolderName.
+							 self tasksFolderName.
 							 NTNote historyFolderName } includes: each basename) ifFalse: [ self noteFilesIn: each do: aBlock ] ]
 				ifFalse: [ (self isNoteFile: each) ifTrue: [ aBlock value: each ] ] ]
 ]
@@ -286,6 +294,13 @@ NTContainer >> tagsNameMatching: aString [
 	| pattern |
 	pattern := '*' , aString , '*'.
 	^ self tags select: [ :n | pattern match: n tagName ]
+]
+
+{ #category : 'accessing' }
+NTContainer >> tasksFolderName [
+	"The subfolder of the notes folder holding the task lists: they are not notes"
+
+	^ 'Tasks'
 ]
 
 { #category : 'removing - notes' }

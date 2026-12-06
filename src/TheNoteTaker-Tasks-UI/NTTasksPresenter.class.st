@@ -439,6 +439,14 @@ NTTasksPresenter >> showDetail: aPresenter [
 ]
 
 { #category : 'actions' }
+NTTasksPresenter >> showTaskList: aTask [
+	"Select aTask in the tree, clearing the search when it hides aTask"
+
+	(self matchesSearch: aTask) ifFalse: [ searchInput text: '' ].
+	self refreshKeeping: aTask
+]
+
+{ #category : 'actions' }
 NTTasksPresenter >> startNewTask [
 	"Empty the editor for a new task list, created when it is saved, in the project of the task list or project selected; the edit of the task list shown is applied first"
 

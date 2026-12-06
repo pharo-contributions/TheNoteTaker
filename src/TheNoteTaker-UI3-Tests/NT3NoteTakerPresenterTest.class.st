@@ -288,6 +288,17 @@ NT3NoteTakerPresenterTest >> testListShowsTheNotesOfTheApplication [
 	self assert: self listedNotes asArray equals: { specNote. groceries. old }
 ]
 
+{ #category : 'tests - tasks' }
+NT3NoteTakerPresenterTest >> testOpeningATaskLinkShowsTheTaskList [
+
+	| task |
+	self useDemoTasks.
+	task := application tasksRepository tasks detect: [ :each | each title = 'Write paper' ].
+	presenter showTaskList: task.
+	self assert: presenter isShowingTasks.
+	self assert: presenter tasksPane selectedTask identicalTo: task
+]
+
 { #category : 'tests' }
 NT3NoteTakerPresenterTest >> testSavedNoteMovesToTheTop [
 

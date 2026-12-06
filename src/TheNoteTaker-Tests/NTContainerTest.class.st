@@ -750,6 +750,19 @@ NTContainerTest >> testTagsNameMatching [
 		equals: 1
 ]
 
+{ #category : 'tests' }
+NTContainerTest >> testTaskListsAreNotNotes [
+
+	| files folder |
+	folder := FileSystem memory root / 'notes'.
+	(folder / 'Tasks') ensureCreateDirectory.
+	folder / 'Tasks' / '2026-12-06_week.md' writeStreamDo: [ :s | s nextPutAll: '{ "title" : "Week" }' ].
+	folder / 'a.md' writeStreamDo: [ :s | s nextPutAll: '# A' ].
+	files := OrderedCollection new.
+	NTContainer new noteFilesIn: folder do: [ :each | files add: each basename ].
+	self assert: files asArray equals: #( 'a.md' )
+]
+
 { #category : 'tests - note' }
 NTContainerTest >> testTrashNoteMovesFileToTrashFolder [
 

@@ -208,6 +208,7 @@ NT3NoteTakerPresenter >> initializePresenters [
 		                yourself.
 	noteList := self instantiate: NT3NoteListPresenter.
 	editor := self instantiate: NT3NoteEditorPresenter.
+	editor whenTaskLinkOpenedDo: [ :task | self showTaskList: task ].
 	notesPane := self newPresenter.
 	"the notes pane holds the search row: the tasks pane, shown instead, has its own search and a Notes button"
 	notesPane layout: (SpBoxLayout newTopToBottom
@@ -387,6 +388,15 @@ NT3NoteTakerPresenter >> showPane: aPresenter [
 		removeAll;
 		add: aPresenter.
 	self updateButtons
+]
+
+{ #category : 'actions' }
+NT3NoteTakerPresenter >> showTaskList: aTask [
+	"Show aTask in the tasks pane: a link of a note was opened"
+
+	self showTasks.
+	self isShowingTasks ifFalse: [ ^ self ].
+	tasksPane showTaskList: aTask
 ]
 
 { #category : 'actions' }
