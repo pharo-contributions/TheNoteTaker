@@ -191,7 +191,7 @@ NTItemViewPresenter >> newEntriesTree [
 
 	^ self newTreeTable
 		  addColumn: self newItemColumn;
-		  addColumn: (SpStringTableColumn title: 'Task' evaluated: [ :node | self taskTitleOf: node ]);
+		  addColumn: (SpStringTableColumn title: 'Task list' evaluated: [ :node | self taskTitleOf: node ]);
 		  addColumn: (SpStringTableColumn title: 'Due' evaluated: [ :node | self dueOf: node ]);
 		  addColumn: (SpStringTableColumn title: 'Keys and tags' evaluated: [ :node | self annotationsOf: node ]);
 		  children: [ :node | self childrenOf: node ];

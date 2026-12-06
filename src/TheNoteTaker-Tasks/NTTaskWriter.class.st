@@ -4,7 +4,7 @@ When Microdown will be upgraded to support - [] and @syntax the writer should us
 
 ## Responsibility:
 
-- I write the metadata block with a fixed key order (`title`, `section`, `status`, `finishedDate`, `creationDate`, `lastModificationDate`), followed by unknown metadata entries in their original order.
+- I write the metadata block with a fixed key order (`title`, `project`, `status`, `finishedDate`, `creationDate`, `lastModificationDate`), followed by unknown metadata entries in their original order.
 - I write one checkbox line per item: `- [ ]` or `- [x]`, the title, then the annotations in their order, then the description lines indented by two spaces.
 - I use `Character lf` as line separator, so files diff cleanly in git.
 
@@ -62,6 +62,12 @@ NTTaskWriter class >> write: aTask [
 ]
 
 { #category : 'writing' }
+NTTaskWriter class >> writeItemsOf: aTask [
+
+	^ self new writeItemsOf: aTask
+]
+
+{ #category : 'writing' }
 NTTaskWriter >> itemLine: anItem [
 	"Answer the checkbox line of anItem, without its description."
 
@@ -83,7 +89,8 @@ NTTaskWriter >> metadataEntriesOf: aTask [
 	| entries |
 	entries := OrderedCollection new.
 	entries add: 'title' -> aTask title.
-	(aTask section isNotNil and: [ aTask section isNotEmpty ]) ifTrue: [ entries add: 'section' -> aTask section ].
+	aTask hasOwnId ifTrue: [ entries add: 'id' -> aTask id ].
+	(aTask project isNotNil and: [ aTask project isNotEmpty ]) ifTrue: [ entries add: 'project' -> aTask project ].
 	entries add: 'status' -> aTask status asString.
 	aTask finishedDate ifNotNil: [ :date | entries add: 'finishedDate' -> date yyyymmdd ].
 	aTask creationDate ifNotNil: [ :date | entries add: 'creationDate' -> date printString ].
@@ -102,17 +109,29 @@ NTTaskWriter >> newLine [
 NTTaskWriter >> write: aTask [
 	"Answer the text of the file of aTask."
 
+	| body |
 	stream := WriteStream on: String new.
 	self writeMetadataOf: aTask.
-	aTask items ifNotEmpty: [ :items |
+	body := self class writeItemsOf: aTask.
+	body ifNotEmpty: [
 			self newLine.
-			items do: [ :each | self writeItem: each ] ].
+			stream nextPutAll: body ].
 	^ stream contents
+]
+
+{ #category : 'private' }
+NTTaskWriter >> writeFreeText: aString [
+	"Write free text as it was read, each of its lines ended by a line feed"
+
+	aString ifEmpty: [ ^ self ].
+	stream nextPutAll: aString.
+	(aString last = Character lf or: [ aString last = Character cr ]) ifFalse: [ self newLine ]
 ]
 
 { #category : 'private' }
 NTTaskWriter >> writeItem: anItem [
 
+	self writeFreeText: anItem textBefore.
 	stream nextPutAll: (self itemLine: anItem).
 	self newLine.
 	anItem description lines do: [ :each |
@@ -120,6 +139,16 @@ NTTaskWriter >> writeItem: anItem [
 				nextPutAll: '  ';
 				nextPutAll: each.
 			self newLine ]
+]
+
+{ #category : 'writing' }
+NTTaskWriter >> writeItemsOf: aTask [
+	"Answer the body of the file of aTask, without its metadata block: the items with their descriptions and the free text around them, as the Text tab shows it"
+
+	stream := WriteStream on: String new.
+	aTask items do: [ :each | self writeItem: each ].
+	self writeFreeText: aTask textAfter.
+	^ stream contents
 ]
 
 { #category : 'private' }

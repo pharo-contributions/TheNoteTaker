@@ -12,6 +12,30 @@ Class {
 	#tag : 'Core'
 }
 
+{ #category : 'asserting' }
+NTNoteTest >> assertFileOf: aNote hasContents: aString [
+	"Assert that the file of aNote holds the metadata of aNote, an empty line and aString"
+
+	NTNote splitFileContents: aNote fileReference contents into: [ :metaData :contents |
+			self assertMetadata: metaData of: aNote.
+			self assert: contents equals: aString ]
+]
+
+{ #category : 'asserting' }
+NTNoteTest >> assertMetadata: aString of: aNote [
+	"Assert that aString, the metadata block of a note file, holds the identifier, fingerprint, dates and tags of aNote"
+
+	| metaData |
+	metaData := (MicrodownParser parse: aString) metaDataElement.
+	self assert: (metaData at: 'id') equals: aNote id.
+	self assert: (metaData at: 'contentsHash') equals: aNote contentsHash.
+	self assert: (metaData at: 'creationDate') equals: aNote creationDate asString.
+	self assert: (metaData at: 'lastModificationDate') equals: aNote modificationDate asString.
+	aNote tags
+		ifEmpty: [ self deny: (metaData includesKey: 'tags') ]
+		ifNotEmpty: [ self assert: (metaData at: 'tags') equals: aNote tagsNameString ]
+]
+
 { #category : 'accessing' }
 NTNoteTest >> generateMetaDataCreationDateLine: creationDate [
 	
@@ -100,40 +124,47 @@ NTNoteTest >> testDisplayTitleRemovesHeadingMarks [
 	self assert: note displayTitle equals: 'My title'
 ]
 
+{ #category : 'tests - history' }
+NTNoteTest >> testFingerprintDependsOnTheContentsOnly [
+
+	self assert: (NTNote fingerprintOf: 'abc') equals: (NTNote fingerprintOf: 'abc').
+	self deny: (NTNote fingerprintOf: 'abc') equals: (NTNote fingerprintOf: 'abd').
+	self assert: (NTNote fingerprintOf: 'abc') size equals: 16
+]
+
+{ #category : 'tests - history' }
+NTNoteTest >> testFirstSaveKeepsNoHistory [
+
+	note contents: 'Ceci est un test'.
+
+	self assert: note save isNil.
+	self assertEmpty: note historyVersions
+]
+
 { #category : 'tests -generate' }
 NTNoteTest >> testGenerateMetaDataElementsWithTags [
 
-	| creationDate modificationDate |
 	note := NTNote content: 'Ceci est un test'.
-	creationDate := (DateAndTime fromString: '2025-01-01').
-	modificationDate := (DateAndTime fromString: '2025-01-02').
-	note creationDate: creationDate.
-	note modificationDate: modificationDate.
+	note creationDate: (DateAndTime fromString: '2025-01-01').
+	note modificationDate: (DateAndTime fromString: '2025-01-02').
 
 	tag1 := NTTag newNamed: 'tag1'.
 	tag2 := NTTag newNamed: 'tag2'.
 	tag1 addNote: note.
 	tag2 addNote: note.
 
-	self assert: note generateMetaDataElements equals: (self
-			 generateMetaDataWithCreationDate: creationDate
-			 modificationDate: modificationDate
-			 tags: note tags)
+	self assertMetadata: note generateMetaDataElements of: note.
+	self assert: note tagsNameString equals: 'tag1,tag2'
 ]
 
 { #category : 'tests -generate' }
 NTNoteTest >> testGenerateMetaDataElementsWithoutTags [
 
-	| creationDate modificationDate |
 	note contents: 'Ceci est un test'.
-	creationDate := (DateAndTime fromString: '2025-01-01').
-	modificationDate := (DateAndTime fromString: '2025-01-02').
-	note creationDate: creationDate.
-	note modificationDate: modificationDate.
+	note creationDate: (DateAndTime fromString: '2025-01-01').
+	note modificationDate: (DateAndTime fromString: '2025-01-02').
 
-	self assert: note generateMetaDataElements equals: (self
-			 generateMetaDataWithCreationDate: creationDate
-			 modificationDate: modificationDate)
+	self assertMetadata: note generateMetaDataElements of: note
 ]
 
 { #category : 'tests' }
@@ -166,6 +197,16 @@ NTNoteTest >> testGenerateTitle [
 		assert: note1 title equals: 'test with only one line';
 		assert: note2 title equals: 'test with two line';
 		assert: note3 title equals: 'unnamed'
+]
+
+{ #category : 'tests - history' }
+NTNoteTest >> testIdIsKept [
+
+	| id |
+	id := note id.
+
+	self assert: note id equals: id.
+	self deny: NTNote new id equals: id
 ]
 
 { #category : 'tests' }
@@ -245,64 +286,75 @@ NTNoteTest >> testNoteModificationUpdatesModificationDate [
 { #category : 'tests - saving' }
 NTNoteTest >> testSaveExistingFileWithDifferentTitle [
 
-	| modificationDate metadata finalContents fileName |
+	| fileName |
 	note contents: 'Ceci est un test'.
-	modificationDate := note modificationDate.
 	note save.
 	fileName := note fileName.
 	note contents: 'I change the title'.
 	note save.
 
-	self denyEmpty: note fileReference contents.
-
-	metadata := self
-		            generateMetaDataWithCreationDate: note creationDate
-		            modificationDate: note modificationDate.
-	finalContents := metadata , String crlf , String crlf
-	                 , 'I change the title'.
-
-	self assert: note fileReference contents equals: finalContents.
+	self assertFileOf: note hasContents: 'I change the title'.
 	self assert: note fileName equals: fileName
+]
+
+{ #category : 'tests - history' }
+NTNoteTest >> testSaveKeepsTheLastVersionsOnly [
+
+	NTNote maxHistoryVersions + 3 timesRepeat: [
+			note contents: note contents , 'x'.
+			note save ].
+
+	self assert: note historyVersions size equals: NTNote maxHistoryVersions.
+	self assert: note historyVersions first basename equals: 'version.3.md'
+]
+
+{ #category : 'tests - history' }
+NTNoteTest >> testSaveKeepsThePreviousVersionInTheHistory [
+
+	| previous |
+	note contents: 'first'.
+	note save.
+	note contents: 'second'.
+	previous := note save.
+
+	self assert: previous equals: note historyFolder / 'version.1.md'.
+	self assert: (NTNote splitFileContents: previous contents into: [ :metaData :contents | contents ]) equals: 'first'.
+	self assertFileOf: note hasContents: 'second'
+]
+
+{ #category : 'tests - history' }
+NTNoteTest >> testSaveLeavesNoTemporaryFile [
+
+	note contents: 'first'.
+	note save.
+	note contents: 'second'.
+	note save.
+
+	self deny: note temporaryFileReference exists.
+	self assert: (memoryFS children collect: [ :each | each basename ]) asSet equals: {
+			note fileName.
+			NTNote historyFolderName } asSet
 ]
 
 { #category : 'tests - saving' }
 NTNoteTest >> testSaveNote [
 
-	| modificationDate metadata finalContents |
 	note contents: 'Ceci est un test'.
-	modificationDate := note modificationDate.
 	note save.
 
-	self denyEmpty: note fileReference contents.
-
-	metadata := self
-		            generateMetaDataWithCreationDate: note creationDate
-		            modificationDate: note modificationDate.
-	finalContents := metadata , String crlf , String crlf
-	                 , 'Ceci est un test'.
-
-	self assert: note fileReference contents equals: finalContents
+	self assertFileOf: note hasContents: 'Ceci est un test'
 ]
 
 { #category : 'tests - saving' }
 NTNoteTest >> testSaveNoteWithLessContents [
 
-	| modificationDate metadata finalContents |
 	note contents: 'Ceci est un test'.
-	modificationDate := note modificationDate.
 	note save.
 
 	note contents: 'Ceci'.
 	note save.
 
-	self denyEmpty: note fileReference contents.
-
-	metadata := self
-		            generateMetaDataWithCreationDate: note creationDate
-		            modificationDate: note modificationDate.
-	finalContents := metadata , String crlf , String crlf , 'Ceci'.
-
-	self assert: note fileReference contents equals: finalContents
+	self assertFileOf: note hasContents: 'Ceci'
 ]
 
 { #category : 'tests - saving' }
@@ -328,6 +380,26 @@ NTNoteTest >> testSaveNoteWithTakenFileNameAddsSuffix [
 	self assert: third fileName equals: '2024-01-01_Test_3.md'.
 	self assert: (note fileReference contents endsWith: 'Test').
 	self assert: (memoryFS / '2024-01-01_Test_2.md') exists
+]
+
+{ #category : 'tests - history' }
+NTNoteTest >> testSaveNumbersTheVersions [
+
+	#( 'first' 'second' 'third' ) do: [ :each |
+			note contents: each.
+			note save ].
+
+	self assert: (note historyVersions collect: [ :each | each basename ]) asArray equals: #( 'version.1.md' 'version.2.md' )
+]
+
+{ #category : 'tests - history' }
+NTNoteTest >> testSaveStoresTheFingerprint [
+
+	note contents: 'Ceci est un test'.
+	note save.
+
+	self assert: note storedContentsHash equals: (NTNote fingerprintOf: 'Ceci est un test').
+	self deny: note hasChangedOutside
 ]
 
 { #category : 'tests' }

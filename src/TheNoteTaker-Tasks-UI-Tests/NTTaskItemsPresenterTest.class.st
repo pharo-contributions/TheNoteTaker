@@ -12,7 +12,7 @@ Class {
 NTTaskItemsPresenterTest >> testActionsWithoutSelectionDoNothing [
 
 	| task items |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	items removeSelectedItem.
 	items moveSelectedItemDown.
@@ -23,7 +23,7 @@ NTTaskItemsPresenterTest >> testActionsWithoutSelectionDoNothing [
 NTTaskItemsPresenterTest >> testAddEmptyItemDoesNothing [
 
 	| task items changes |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #(  ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #(  ).
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	changes := 0.
 	items whenItemsChangedDo: [ changes := changes + 1 ].
@@ -36,7 +36,7 @@ NTTaskItemsPresenterTest >> testAddEmptyItemDoesNothing [
 NTTaskItemsPresenterTest >> testAddItemFromInputClearsIt [
 
 	| task items |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #(  ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #(  ).
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	items newItemInput text: 'Update the image'.
 	items addItemFromInput.
@@ -48,7 +48,7 @@ NTTaskItemsPresenterTest >> testAddItemFromInputClearsIt [
 NTTaskItemsPresenterTest >> testAddItemTitled [
 
 	| task items changes item |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	changes := 0.
 	items whenItemsChangedDo: [ changes := changes + 1 ].
@@ -86,7 +86,7 @@ NTTaskItemsPresenterTest >> testAnnotationsStringHidesDoneAndCreated [
 NTTaskItemsPresenterTest >> testDetailChangeIsForwarded [
 
 	| task items changes |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	changes := 0.
 	items whenItemsChangedDo: [ changes := changes + 1 ].
@@ -100,7 +100,7 @@ NTTaskItemsPresenterTest >> testDetailChangeIsForwarded [
 NTTaskItemsPresenterTest >> testMoveFirstItemUpDoesNothing [
 
 	| task items changes |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' 'b' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' 'b' ).
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	changes := 0.
 	items whenItemsChangedDo: [ changes := changes + 1 ].
@@ -114,7 +114,7 @@ NTTaskItemsPresenterTest >> testMoveFirstItemUpDoesNothing [
 NTTaskItemsPresenterTest >> testMoveSelectedItemDown [
 
 	| task items b |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' 'b' 'c' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' 'b' 'c' ).
 	b := task items second.
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	items selectItem: b.
@@ -126,7 +126,7 @@ NTTaskItemsPresenterTest >> testMoveSelectedItemDown [
 NTTaskItemsPresenterTest >> testMoveSelectedItemUp [
 
 	| task items b |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' 'b' 'c' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' 'b' 'c' ).
 	b := task items second.
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	items selectItem: b.
@@ -139,7 +139,7 @@ NTTaskItemsPresenterTest >> testMoveSelectedItemUp [
 NTTaskItemsPresenterTest >> testRemoveSelectedItem [
 
 	| task items |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' 'b' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' 'b' ).
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	items selectItem: task items first.
 	items removeSelectedItem.
@@ -151,7 +151,7 @@ NTTaskItemsPresenterTest >> testRemoveSelectedItem [
 NTTaskItemsPresenterTest >> testRenameItem [
 
 	| task items item |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	item := task items first.
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	items rename: item to: ' Update the image '.
@@ -162,7 +162,7 @@ NTTaskItemsPresenterTest >> testRenameItem [
 NTTaskItemsPresenterTest >> testRenameToEmptyKeepsTitle [
 
 	| task items item |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	item := task items first.
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	items rename: item to: ''.
@@ -173,7 +173,7 @@ NTTaskItemsPresenterTest >> testRenameToEmptyKeepsTitle [
 NTTaskItemsPresenterTest >> testSelectingItemShowsDetail [
 
 	| task items |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' 'b' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' 'b' ).
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	items selectItem: task items second.
 	self assert: items itemPresenter model equals: task items second
@@ -183,7 +183,7 @@ NTTaskItemsPresenterTest >> testSelectingItemShowsDetail [
 NTTaskItemsPresenterTest >> testTableShowsItemsInOrder [
 
 	| task items |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' 'b' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' 'b' ).
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	self assert: items table items asArray equals: task items asArray
 ]
@@ -192,7 +192,7 @@ NTTaskItemsPresenterTest >> testTableShowsItemsInOrder [
 NTTaskItemsPresenterTest >> testToggleMarksDoneThenUndone [
 
 	| task items item changes |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	item := task items first.
 	items := NTTaskItemsPresenter newApplication: application model: task.
 	changes := 0.

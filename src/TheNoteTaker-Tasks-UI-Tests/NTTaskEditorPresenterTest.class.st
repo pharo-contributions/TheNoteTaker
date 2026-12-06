@@ -17,22 +17,22 @@ NTTaskEditorPresenterTest >> editorOn: aTask [
 ]
 
 { #category : 'tests' }
-NTTaskEditorPresenterTest >> testApplySectionSaves [
+NTTaskEditorPresenterTest >> testApplyProjectSaves [
 
 	| task editor |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
-	editor sectionInput text: '  Admin '.
-	editor applySection.
-	self assert: task section equals: 'Admin'.
-	self assert: ((self fileOf: task) includesSubstring: '"section" : "Admin"')
+	editor projectInput text: '  Admin '.
+	editor applyProject.
+	self assert: task project equals: 'Admin'.
+	self assert: ((self fileOf: task) includesSubstring: '"project" : "Admin"')
 ]
 
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testApplyTitleSaves [
 
 	| task editor |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
 	editor titleInput text: 'Fix the CI'.
 	editor applyTitle.
@@ -41,27 +41,29 @@ NTTaskEditorPresenterTest >> testApplyTitleSaves [
 ]
 
 { #category : 'tests' }
-NTTaskEditorPresenterTest >> testChangingTaskShowsListPage [
+NTTaskEditorPresenterTest >> testChangingTaskShowsTextPage [
 
 	| task other editor |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
-	other := self newTask: 'Write paper' section: 'Research' items: #( 'b' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	other := self newTask: 'Write paper' project: 'Research' items: #( 'b' ).
 	editor := self editorOn: task.
-	editor showTextPage.
+	editor showListPage.
 	editor model: other.
-	self assert: editor isOnListPage.
-	self assert: editor titleInput text equals: 'Write paper'
+	self deny: editor isOnListPage.
+	self assert: editor isEditingText.
+	self assert: editor titleInput text equals: 'Write paper'.
+	self assert: editor textPresenter text asString equals: (NTTaskWriter writeItemsOf: other)
 ]
 
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testCorrectingInvalidTextApplies [
 
 	| task editor |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
 	editor showTextPage.
 	editor textPresenter text: (self text: '- [ ] a
-not an item
+- [ ] b @due(2026
 ').
 	editor showListPage.
 	editor showTextPage.
@@ -74,27 +76,86 @@ not an item
 ]
 
 { #category : 'tests' }
-NTTaskEditorPresenterTest >> testEmptySectionRemovesSection [
+NTTaskEditorPresenterTest >> testEmptyIdGivesBackTheTitle [
 
 	| task editor |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	task id: 'ci'.
 	editor := self editorOn: task.
-	editor sectionInput text: ''.
-	editor applySection.
-	self assert: task section isNil.
-	self deny: ((self fileOf: task) includesSubstring: '"section"')
+	editor idInput text: ''.
+	editor save.
+	self assert: task id equals: 'Fix CI'
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testEmptyProjectRemovesProject [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	editor projectInput text: ''.
+	editor applyProject.
+	self assert: task project isNil.
+	self deny: ((self fileOf: task) includesSubstring: '"project"')
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testFreeTextIsKeptAroundTheItems [
+
+	| task editor |
+	task := self newTask: 'Comp' project: 'Pharo' items: #(  ).
+	editor := self editorOn: task.
+	editor textPresenter text: '### Compleshion
+Some context.
+- pass on server
+- sketch the paper JOT
+Final remark.
+' withUnixLineEndings.
+	self assert: editor applyPendingText equals: #saved.
+	self assert: task title equals: 'Comp'.
+	self assert: (task items collect: [ :each | each title ] as: Array) equals: #( 'pass on server' 'sketch the paper JOT' ).
+	self assert: ((self fileOf: task) includesSubstring: 'Some context.').
+	self assert: editor textPresenter text asString equals: '### Compleshion
+Some context.
+- [ ] pass on server
+- [ ] sketch the paper JOT
+Final remark.
+' withUnixLineEndings
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testIdFieldShowsTheId [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	self assert: editor idInput text equals: 'Fix CI'
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testIdOfAnotherTaskIsRefused [
+
+	| task other editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	other := self newTask: 'Write paper' project: 'Research' items: #( 'b' ).
+	editor := self editorOn: task.
+	editor idInput text: 'write paper'.
+	editor save.
+	self assert: task id equals: 'Fix CI'.
+	self assert: editor idInput text equals: 'Fix CI'.
+	self assert: (editor errorLabel label includesSubstring: 'Another task list')
 ]
 
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testInvalidTextDoesNotChangeTask [
 
 	| task editor before |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	before := self fileOf: task.
 	editor := self editorOn: task.
 	editor showTextPage.
 	editor textPresenter text: (self text: '- [ ] a
-not an item
+- [ ] b @due(2026
 ').
 	editor showListPage.
 	self assert: task items size equals: 1.
@@ -102,29 +163,68 @@ not an item
 ]
 
 { #category : 'tests' }
+NTTaskEditorPresenterTest >> testInvalidTextIsNotApplied [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	editor textPresenter text: '- [ ] a
+- [ ] b @due(2026
+'.
+	self assert: editor applyPendingText equals: #invalid.
+	self assert: (editor errorLabel label includesSubstring: 'Line 2').
+	self assert: task items size equals: 1
+]
+
+{ #category : 'tests' }
 NTTaskEditorPresenterTest >> testInvalidTextStaysOnTextPage [
 
 	| task editor |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
 	editor showTextPage.
 	editor textPresenter text: (self text: '- [ ] a
-not an item
+- [ ] b @due(2026
 ').
 	editor showListPage.
 	self assert: editor isEditingText.
 	self assert: (editor errorLabel label includesSubstring: 'Line 2').
-	self assert: editor textPresenter selectionInterval equals: (9 to: 19)
+	self assert: editor textPresenter selectionInterval equals: (9 to: 25)
 ]
 
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testItemChangeSavesTask [
 
 	| task editor |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
 	editor itemsPresenter addItemTitled: 'Update the image'.
 	self assert: ((self fileOf: task) includesSubstring: '- [ ] Update the image')
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testListChangeRefreshesTheText [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	editor itemsPresenter toggle: task items first.
+	self assert: editor textPresenter text asString equals: (NTTaskWriter writeItemsOf: task).
+	self assert: editor applyPendingText equals: #unchanged.
+	self assert: task items first isDone
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testProjectCompletionProposesExistingProjects [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	self newTask: 'Write paper' project: 'Research' items: #( 'b' ).
+	self newTask: 'Buy cables' project: nil items: #( 'c' ).
+	editor := self editorOn: task.
+	self assert: (editor projectsMatching: '') asArray equals: #( 'Pharo' 'Research' ).
+	self assert: (editor projectsMatching: 'res') asArray equals: #( 'Research' ).
+	self assert: (editor projectsMatching: 'HAR') asArray equals: #( 'Pharo' )
 ]
 
 { #category : 'tests' }
@@ -132,17 +232,17 @@ NTTaskEditorPresenterTest >> testReopenFinishedTaskIsNotPossible [
 	"A finished task reopens by itself when an item is added or unticked."
 
 	| task editor |
-	task := self finishedTask: 'Move office' section: 'Admin'.
+	task := self finishedTask: 'Move office' project: 'Admin'.
 	editor := self editorOn: task.
-	self assert: editor statusLabel label equals: 'finished'.
-	self deny: editor abandonButton isEnabled
+	self assert: editor statusLabel label equals: 'Finished'.
+	self assert: editor titleInput isEnabled
 ]
 
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testSavedBlockIsCalled [
 
 	| task editor saved |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
 	saved := nil.
 	editor whenTaskSavedDo: [ :each | saved := each ].
@@ -155,63 +255,107 @@ NTTaskEditorPresenterTest >> testSavedBlockIsCalled [
 NTTaskEditorPresenterTest >> testShowsTask [
 
 	| task editor |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
 	self assert: editor titleInput text equals: 'Fix CI'.
-	self assert: editor sectionInput text equals: 'Pharo'.
-	self assert: editor statusLabel label equals: 'open'.
-	self assert: editor abandonButton label equals: 'Abandon'.
+	self assert: editor projectInput text equals: 'Pharo'.
+	self assert: editor statusLabel label equals: ''.
 	self assert: editor itemsPresenter model equals: task
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testTextEditKeepsTheMetadata [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	editor textPresenter text: '- [ ] a
+- [ ] b
+'.
+	self assert: editor applyPendingText equals: #saved.
+	self assert: task title equals: 'Fix CI'.
+	self assert: task project equals: 'Pharo'.
+	self assert: task items size equals: 2.
+	self assert: ((self fileOf: task) includesSubstring: '"title" : "Fix CI"')
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testTextPageHidesTheMetadata [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	self deny: (editor textPresenter text asString includesSubstring: '"title"').
+	self assert: (editor textPresenter text asString beginsWith: '- [ ] a')
 ]
 
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testTextPageShowsFile [
 
 	| task editor |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
 	editor showTextPage.
-	self assert: editor textPresenter text asString equals: (NTTaskWriter write: task)
+	self assert: editor textPresenter text asString equals: (NTTaskWriter writeItemsOf: task)
 ]
 
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testTickingLastItemFinishesTask [
 
 	| task editor |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
 	editor itemsPresenter toggle: task items first.
 	self assert: task isFinished.
-	self assert: editor statusLabel label equals: 'finished'
+	self assert: editor statusLabel label equals: 'Finished'
 ]
 
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testToggleAbandonAndReopen [
 
 	| task editor |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
 	editor toggleAbandon.
 	self assert: task isAbandoned.
-	self assert: editor statusLabel label equals: 'abandoned'.
-	self assert: editor abandonButton label equals: 'Reopen'.
+	self assert: editor statusLabel label equals: 'Abandoned'.
 	self assert: ((self fileOf: task) includesSubstring: '"status" : "abandoned"').
 	editor toggleAbandon.
 	self assert: task isOpen.
-	self assert: editor abandonButton label equals: 'Abandon'
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testTypedIdIsSaved [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	editor idInput text: 'ci'.
+	editor save.
+	self assert: task id equals: 'ci'.
+	self assert: ((self fileOf: task) includesSubstring: '"id" : "ci"')
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testUneditedTextIsNotApplied [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	self assert: editor applyPendingText equals: #unchanged
 ]
 
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testValidTextIsApplied [
 
 	| task editor file |
-	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	file := task fileReference.
 	editor := self editorOn: task.
 	editor showTextPage.
 	editor textPresenter text: (self text: '{
   "title" : "Fix CI",
-  "section" : "Pharo"
+  "project" : "Pharo"
 }
 
 - [ ] a
@@ -233,7 +377,7 @@ NTTaskEditorPresenterTest >> testWithoutTask [
 	| editor |
 	editor := self editorOn: nil.
 	self assert: editor titleInput text isEmpty.
-	self assert: editor sectionInput text isEmpty.
+	self assert: editor projectInput text isEmpty.
 	self assert: editor statusLabel label isEmpty.
-	self deny: editor abandonButton isEnabled
+	self assert: editor titleInput isEnabled
 ]

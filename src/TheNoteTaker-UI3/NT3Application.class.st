@@ -6,18 +6,21 @@ I am the application of the new TheNoteTaker UI (UI3): I open the note taker win
 - I hold the `NTContainer` of the notes and load it from the notes folder (`~/Documents/Notes` by default).
 - I know which notes have unsaved edits, save them some seconds after the last edit (`NTSettings>>#autosaveSeconds`, 10 by default), on demand, or all at once, and tell my listeners when a note is saved.
 - I follow the notes folder of my settings: when it changes (e.g. in the `NTSettingsPresenter` dialog), I save the unsaved notes, load the notes of the new folder and tell my listeners. I stop following the settings once my last window is closed, since `NTSettings default` outlives me.
+- I log each save in `.history/TheNoteTaker.log` of the notes folder: the fingerprint and size of the note before and after, and the history file keeping its previous version. When I load the notes, I first finish the saves that were interrupted, then log the notes changed outside the note taker or damaged, give a new id to the copied notes and log the notes having the same contents (`checkNotes`).
 - I keep the mode of the note list, whether it shows tags and the autosave delay in my `NTSettings`, and declare the styles of the UI3 presenters (`ntSeparator`, `ntDetail`, `ntTag` coloured with the theme `urlColor`).
 
 ## Collaborators:
 
-- `NTContainer` and `NTNote`: the notes; a note writes its own file (`save`).
+- `NTContainer` and `NTNote`: the notes; a note writes its own file and keeps its previous versions (`NTNote>>#save`, explained in the comment of `NTNote`).
+- `NTLog`: the log of the saves and checks.
 - `NT3Timer`: runs the autosave after a pause.
+- `NTTaskRepository`: the tasks shown in the tasks pane of the window (`tasksRepository`, on `NTTasksApplication tasksFolder` by default). I answer `today` as the task presenters ask their application.
 - `NTSettings`: my settings (`NTSettings new` by default, `settings:` to share the persisted `NTSettings default`). The mode of the list is stored by its `NT3ListMode>>#settingName`.
 - `NT3NoteTakerPresenter`, `NT3NoteListPresenter`, `NT3NoteEditorPresenter`: the presenters I open and serve.
 
 ## Public API and Key Messages
 
-- `notesFolder` / `notesFolder:` (before `start`), `loadNotes`, `container`.
+- `notesFolder` / `notesFolder:` (before `start`), `loadNotes`, `checkNotes`, `container`, `log`.
 - `newNoteTitled:tagNames:` creates, adds and saves a note.
 - `tagNames`, `tagNotes:adding:removing:` adds and removes tags of several notes and saves them.
 - `noteEdited:`, `isUnsaved:`, `saveNote:`, `saveAll`, `whenNoteSavedDo:`.
@@ -36,10 +39,13 @@ NT3Application scriptStart
 - `container`: an `NTContainer`; `notesFolder`: a `FileReference` or `FileLocator`.
 - `unsavedNotes`: an `IdentitySet` of notes; `noteSavedBlocks` and `notesFolderChangedBlocks`: the listeners.
 - `autosaveTimer`: an `NT3Timer` (a manual timer in tests); `settings`: an `NTSettings`.
+- `log`: an `NTLog`, created on first use and forgotten when the notes folder changes.
 
 ### Implementation Points
 
 Unsaved notes are tracked here rather than with `NTNote>>isDirty`, which reads the file each time.
+
+`start` and `startFullScreen` open the window in the UI process (`openInUIProcess:`), even when they are sent from another process such as a startup script or a command line eval. Otherwise both processes lay out the note list at once: FastTable then fills its visible rows from both and draws them in a wrong order, some rows hidden.
 "
 Class {
 	#name : 'NT3Application',
@@ -51,7 +57,9 @@ Class {
 		'autosaveTimer',
 		'noteSavedBlocks',
 		'settings',
-		'notesFolderChangedBlocks'
+		'notesFolderChangedBlocks',
+		'log',
+		'tasksRepository'
 	],
 	#category : 'TheNoteTaker-UI3',
 	#package : 'TheNoteTaker-UI3'
@@ -185,6 +193,20 @@ NT3Application >> autosaveTimer: aTimer [
 	autosaveTimer := aTimer
 ]
 
+{ #category : 'notes' }
+NT3Application >> checkNotes [
+	"Log the notes whose contents do not match their fingerprint, give new identifiers to copied notes and log the notes with the same contents"
+
+	container notes do: [ :each |
+			each hasChangedOutside ifTrue: [
+					self log write: each fileName , ' was changed outside the note taker or damaged: its contents do not match the fingerprint '
+						, each storedContentsHash , ' saved with them' ] ].
+	container giveNewIdsToCopies do: [ :each |
+		self log write: each fileName , ' has the id of another note, as a copied file: it gets a new id' ].
+	container notesWithSameContents do: [ :each |
+		self log write: 'same contents in ' , ((each collect: [ :note | note fileName ]) joinUsing: ', ') ]
+]
+
 { #category : 'accessing' }
 NT3Application >> container [
 
@@ -206,6 +228,7 @@ NT3Application >> followNotesFolder: aFolder [
 	folder = self notesFolder ifTrue: [ ^ self ].
 	self saveAll.
 	notesFolder := folder.
+	log := nil.
 	container := NTContainer new.
 	self loadNotes.
 	notesFolderChangedBlocks do: [ :each | each value ]
@@ -249,9 +272,20 @@ NT3Application >> listMode: aListMode [
 
 { #category : 'notes' }
 NT3Application >> loadNotes [
-	"Add the notes of the notes folder to the container, creating the folder when missing"
+	"Add the notes of the notes folder to the container, creating the folder when missing.
+	First finish the saves that were interrupted; then log the notes changed outside the note taker, the copied notes and the notes with the same contents"
 
-	container importFolder: self notesFolder
+	(container recoverInterruptedSavesIn: self notesFolder asFileReference) do: [ :each |
+		self log write: 'recovered ' , each basename , ' from an interrupted save' ].
+	container importFolder: self notesFolder.
+	self checkNotes
+]
+
+{ #category : 'accessing' }
+NT3Application >> log [
+	"Answer the log of the saves and checks of the notes, kept in the history folder of the notes folder"
+
+	^ log ifNil: [ log := NTLog newWithFolder: (self notesFolder asFileReference / NTNote historyFolderName) ensureCreateDirectory ]
 ]
 
 { #category : 'notes' }
@@ -296,6 +330,32 @@ NT3Application >> notesTagged: aTagName [
 	^ container notes select: [ :note | note tags anySatisfy: [ :tag | tag tagName = aTagName ] ]
 ]
 
+{ #category : 'private - running' }
+NT3Application >> openInUIProcess: aBlock [
+	"Evaluate aBlock, which opens a window, in the UI process and answer once it is done.
+	A window opened from another process (a startup script, a command line eval, a forked process) is laid out by both processes at once: the note list then shows its rows in a wrong order, some rows hidden"
+
+	| done |
+	Processor activeProcess == UIManager default uiProcess ifTrue: [ ^ aBlock value ].
+	done := Semaphore new.
+	self defer: [ aBlock ensure: [ done signal ] ].
+	done wait
+]
+
+{ #category : 'actions' }
+NT3Application >> openNotesFolderInOSFileBrowser [
+	"Open the notes folder in the file browser of the operating system, creating the folder when missing"
+
+	self notesFolder asFileReference ensureCreateDirectory openInOSFileBrowser
+]
+
+{ #category : 'actions' }
+NT3Application >> openTasksFolderInOSFileBrowser [
+	"Open the folder of the tasks in the file browser of the operating system, creating the folder when missing"
+
+	self tasksRepository folder ensureCreateDirectory openInOSFileBrowser
+]
+
 { #category : 'notes' }
 NT3Application >> removeTagNamed: aTagName [
 	"Remove the tag named aTagName from every note having it, and save these notes"
@@ -321,12 +381,43 @@ NT3Application >> saveAll [
 	autosaveTimer stop
 ]
 
+{ #category : 'private - saving' }
+NT3Application >> saveLogLineFor: aNote previousHash: aHashOrNil previousSize: aSizeOrNil previousVersion: aFileOrNil [
+	"Answer the log line of a save of aNote: the change of its fingerprint and size, and where its previous version is kept"
+
+	^ String streamContents: [ :stream |
+			  stream
+				  nextPutAll: 'saved ';
+				  nextPutAll: aNote fileName;
+				  nextPutAll: ': fingerprint ';
+				  nextPutAll: (aHashOrNil ifNil: [ 'none' ]);
+				  nextPutAll: ' -> ';
+				  nextPutAll: aNote contentsHash;
+				  nextPutAll: ', size ';
+				  print: aSizeOrNil;
+				  nextPutAll: ' -> ';
+				  print: aNote fileReference size;
+				  nextPutAll: ' bytes'.
+			  aFileOrNil ifNotNil: [
+					  stream
+						  nextPutAll: ', previous version in ';
+						  nextPutAll: (aFileOrNil relativeTo: aNote folderReference) pathString ] ]
+]
+
 { #category : 'saving' }
 NT3Application >> saveNote: aNote [
-	"Write aNote to its file when it has unsaved edits, and tell the listeners"
+	"Write aNote to its file when it has unsaved edits, log the save and tell the listeners"
 
+	| previousHash previousSize previousVersion |
 	(self isUnsaved: aNote) ifFalse: [ ^ self ].
-	aNote save.
+	previousHash := aNote storedContentsHash.
+	previousSize := aNote exists ifTrue: [ aNote fileReference size ].
+	previousVersion := aNote save.
+	self log write: (self
+			 saveLogLineFor: aNote
+			 previousHash: previousHash
+			 previousSize: previousSize
+			 previousVersion: previousVersion).
 	unsavedNotes remove: aNote.
 	unsavedNotes ifEmpty: [ autosaveTimer stop ].
 	noteSavedBlocks do: [ :each | each value: aNote ]
@@ -363,18 +454,18 @@ NT3Application >> showsTags: aBoolean [
 
 { #category : 'running' }
 NT3Application >> start [
-	"Load the notes of the notes folder and open the note taker window"
+	"Load the notes of the notes folder and open the note taker window, in the UI process: see openInUIProcess:"
 
 	self loadNotes.
-	(self instantiate: NT3NoteTakerPresenter) open
+	self openInUIProcess: [ (self instantiate: NT3NoteTakerPresenter) open ]
 ]
 
 { #category : 'running' }
 NT3Application >> startFullScreen [
-	"Load the notes of the notes folder and open the note taker as the world window, for the packaged application"
+	"Load the notes of the notes folder and open the note taker as the world window, for the packaged application, in the UI process: see openInUIProcess:"
 
 	self loadNotes.
-	(self instantiate: NT3NoteTakerPresenter) asWorldWindow open
+	self openInUIProcess: [ (self instantiate: NT3NoteTakerPresenter) asWorldWindow open ]
 ]
 
 { #category : 'notes' }
@@ -395,6 +486,26 @@ NT3Application >> tagNotes: aCollectionOfNotes adding: addedTagNames removing: r
 				note tags detect: [ :tag | tag tagName = each ] ifFound: [ :tag | container removeTag: tag fromNote: note ] ].
 			unsavedNotes add: note.
 			self saveNote: note ]
+]
+
+{ #category : 'tasks' }
+NT3Application >> tasksRepository [
+	"Answer the repository of the tasks shown in the tasks pane: the tasks folder of the todo part (`NTTasksApplication tasksFolder`), unless another one was given"
+
+	^ tasksRepository ifNil: [ tasksRepository := NTTaskRepository on: NTTasksApplication tasksFolder asFileReference ]
+]
+
+{ #category : 'tasks' }
+NT3Application >> tasksRepository: aTaskRepository [
+
+	tasksRepository := aTaskRepository
+]
+
+{ #category : 'tasks' }
+NT3Application >> today [
+	"Answer the day the task views are computed for, as the task presenters ask their application"
+
+	^ Date today
 ]
 
 { #category : 'events' }

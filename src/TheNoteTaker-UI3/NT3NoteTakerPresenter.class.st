@@ -1,11 +1,12 @@
 "
-I am the note taker window: a search bar on top, the note list on the left and the editor on the right.
+I am the note taker window: a search bar on top, the note list on the left and the editor on the right. A button beside the search bar switches to the tasks pane and back.
 
 ## Responsibility:
 
 - I filter the list with the words of the search bar and give them to the editor to highlight.
 - On Enter in the search bar I open the note having that title, or create a note with that title and the searched tags.
 - With Cmd+T or the list menu 'Tags…', I open `NT3TagsPresenter` to add and remove tags of all the selected notes at once.
+- Beside the search bar, the folder button opens the folder of what I show (notes or tasks) in the file browser, and the switch button (`switchPane`) shows the tasks pane, an `NTTasksPresenter` on the task repository of the application, instead of the notes, and back. The tasks pane is created on first use, after the edited notes are saved; the search bar is disabled while it is shown.
 - I save the note being edited when another note is selected, when it is hidden by a filter and when I am closed, and I refresh the list when the title, the unsaved mark or the order of a note changes.
 
 ## Collaborators:
@@ -13,14 +14,16 @@ I am the note taker window: a search bar on top, the note list on the left and t
 - `NT3NoteListPresenter`: the list with its tag search bar and mode buttons.
 - `NT3NoteEditorPresenter`: the editor, showing the note selected last; `NT3TextQuery`: the search.
 - `NT3TagsPresenter` and `NT3TagChoice`: the tags dialog and the choice it edits.
-- `NT3Application`: the notes, their saving and creation.
+- `NT3Application`: the notes, their saving and creation, and the task repository (`tasksRepository`).
+- `NTTasksPresenter`: the tasks pane.
 
 ## Public API and Key Messages
 
 - `searchText` / `searchText:`, `clearSearch` (Escape), `openOrCreateNote` (Enter).
 - `focusSearch` (Cmd+F anywhere), `focusList` (Down in the search bar); Enter in the list goes to the editor.
 - `editTagsOfSelectedNotes` (Cmd+T), `tagChoiceForSelectedNotes`, `applyTagChoice:`, `tagsAction`.
-- `noteList`, `editor`, `searchInput`.
+- `noteList`, `editor`, `searchInput`, `folderButton`, `switchButton`, `tasksPane`.
+- `switchPane`, `showTasks`, `showNotes`, `isShowingTasks`, `openFolder`.
 
 ```
 NT3NoteTakerPresenter example open
@@ -28,9 +31,15 @@ NT3NoteTakerPresenter example open
 
 ## Internal Representation
 
-- `searchInput`: an `SpSearchInputFieldPresenter`; `noteList`, `editor`: my two panes.
+- `searchInput`: an `SpSearchInputFieldPresenter`; `noteList`, `editor`: the notes list and editor, laid out in `notesPane`.
+- `folderButton`, `switchButton`: the buttons beside the search bar.
+- `tasksPane`: the `NTTasksPresenter`, nil until the tasks are first shown.
+- Tab goes through the pane shown (`presentersInFocusOrder`): the search bar, then the notes list, tag bar and editor, or the tasks pane.
+- `contentLayout`: the box below the search bar, holding `notesPane` or `tasksPane`. The notes are wrapped in the presenter `notesPane` because a box can show again a presenter taken out of it, not a layout.
 - `tagsAction`: the `SpAction` of the list (context menu and Cmd+T), enabled when notes are selected.
 - `listedState`: the title and unsaved mark of the edited note as the list shows them, to refresh it only when they change.
+
+The search row (search bar, folder and switch buttons) belongs to `notesPane`: when the tasks pane is shown instead, the row goes with the notes; the tasks pane has its own search bar and a Notes button.
 "
 Class {
 	#name : 'NT3NoteTakerPresenter',
@@ -40,7 +49,12 @@ Class {
 		'noteList',
 		'editor',
 		'listedState',
-		'tagsAction'
+		'tagsAction',
+		'folderButton',
+		'switchButton',
+		'tasksPane',
+		'notesPane',
+		'contentLayout'
 	],
 	#category : 'TheNoteTaker-UI3',
 	#package : 'TheNoteTaker-UI3'
@@ -139,15 +153,7 @@ NT3NoteTakerPresenter >> createNoteTitled: aString [
 { #category : 'layout' }
 NT3NoteTakerPresenter >> defaultLayout [
 
-	^ SpBoxLayout newTopToBottom
-		  spacing: 4;
-		  add: searchInput expand: false;
-		  add: (SpPanedLayout newLeftToRight
-				   positionOfSlider: 30 percent;
-				   add: noteList;
-				   add: editor;
-				   yourself);
-		  yourself
+	^ contentLayout
 ]
 
 { #category : 'tags' }
@@ -181,14 +187,53 @@ NT3NoteTakerPresenter >> focusSearch [
 		selectAll
 ]
 
+{ #category : 'accessing' }
+NT3NoteTakerPresenter >> folderButton [
+
+	^ folderButton
+]
+
 { #category : 'initialization' }
 NT3NoteTakerPresenter >> initializePresenters [
 
 	searchInput := self newSearchInput
 		               placeholder: 'Search, or Enter to create a note';
 		               yourself.
+	folderButton := self newButton
+		                icon: (self iconNamed: #open);
+		                action: [ self openFolder ];
+		                yourself.
+	switchButton := self newButton
+		                action: [ self switchPane ];
+		                yourself.
 	noteList := self instantiate: NT3NoteListPresenter.
 	editor := self instantiate: NT3NoteEditorPresenter.
+	notesPane := self newPresenter.
+	"the notes pane holds the search row: the tasks pane, shown instead, has its own search and a Notes button"
+	notesPane layout: (SpBoxLayout newTopToBottom
+			 spacing: 4;
+			 add: (SpBoxLayout newLeftToRight
+					  spacing: 4;
+					  add: searchInput;
+					  add: folderButton withConstraints: [ :constraints |
+							  constraints
+								  expand: false;
+								  width: 28 ];
+					  add: switchButton withConstraints: [ :constraints |
+							  constraints
+								  expand: false;
+								  width: 28 ];
+					  yourself)
+			 expand: false;
+			 add: (SpPanedLayout newLeftToRight
+					  positionOfSlider: 30 percent;
+					  add: noteList;
+					  add: editor;
+					  yourself);
+			 yourself).
+	contentLayout := SpBoxLayout newTopToBottom
+		                 add: notesPane;
+		                 yourself.
 	tagsAction := SpAction new
 		              name: 'Tags…';
 		              description: 'Add or remove tags of the selected notes';
@@ -197,6 +242,7 @@ NT3NoteTakerPresenter >> initializePresenters [
 		              actionEnabled: [ noteList selectedNotes isNotEmpty ];
 		              yourself.
 	noteList noteList addAction: tagsAction.
+	self updateButtons.
 	self updateSearch
 ]
 
@@ -209,6 +255,13 @@ NT3NoteTakerPresenter >> initializeWindow: aWindowPresenter [
 		initialExtent: 1000 @ 650;
 		whenOpenedDo: [ self focusSearch ];
 		whenClosedDo: [ self windowClosed ]
+]
+
+{ #category : 'testing' }
+NT3NoteTakerPresenter >> isShowingTasks [
+	"Answer whether the window shows the tasks pane instead of the notes"
+
+	^ tasksPane isNotNil and: [ contentLayout isNotNil and: [ contentLayout children includes: tasksPane ] ]
 ]
 
 { #category : 'private' }
@@ -252,6 +305,12 @@ NT3NoteTakerPresenter >> noteSelected: aNote [
 	listedState := self listedStateOf: aNote
 ]
 
+{ #category : 'accessing' }
+NT3NoteTakerPresenter >> notesPane [
+
+	^ notesPane
+]
+
 { #category : 'private' }
 NT3NoteTakerPresenter >> on: aPresenter key: aKeyCombination do: aBlock [
 
@@ -259,6 +318,15 @@ NT3NoteTakerPresenter >> on: aPresenter key: aKeyCombination do: aBlock [
 		action
 			shortcutKey: aKeyCombination;
 			action: aBlock ]
+]
+
+{ #category : 'actions' }
+NT3NoteTakerPresenter >> openFolder [
+	"Open the folder of what the window shows, the notes or the tasks, in the file browser of the operating system"
+
+	self isShowingTasks
+		ifTrue: [ self application openTasksFolderInOSFileBrowser ]
+		ifFalse: [ self application openNotesFolderInOSFileBrowser ]
 ]
 
 { #category : 'actions' }
@@ -273,6 +341,14 @@ NT3NoteTakerPresenter >> openOrCreateNote [
 		        ifNone: [ ^ self createNoteTitled: title ].
 	noteList selectNote: note.
 	editor textEditor takeKeyboardFocus
+]
+
+{ #category : 'private' }
+NT3NoteTakerPresenter >> presentersInFocusOrder [
+	"Tab goes through the pane shown: the notes (search bar, list, tag bar, editor) or the tasks"
+
+	self isShowingTasks ifTrue: [ ^ { tasksPane } ].
+	^ super presentersInFocusOrder
 ]
 
 { #category : 'accessing' }
@@ -293,6 +369,53 @@ NT3NoteTakerPresenter >> searchText: aString [
 	searchInput text: aString
 ]
 
+{ #category : 'actions' }
+NT3NoteTakerPresenter >> showNotes [
+	"Show the notes list and editor, once the pending Text edit of the tasks pane is applied; when its text cannot be read, stay on the tasks, which show the error"
+
+	self isShowingTasks ifFalse: [ ^ self ].
+	tasksPane applyPendingText ifFalse: [ ^ self ].
+	self showPane: notesPane
+]
+
+{ #category : 'private' }
+NT3NoteTakerPresenter >> showPane: aPresenter [
+	"Show aPresenter, the notes or the tasks pane, below the search bar.
+	The panes are presenters: a box can show again a presenter taken out of it, not a layout"
+
+	contentLayout
+		removeAll;
+		add: aPresenter.
+	self updateButtons
+]
+
+{ #category : 'actions' }
+NT3NoteTakerPresenter >> showTasks [
+	"Show the tasks pane, creating it on first use, after saving the edited notes"
+
+	self isShowingTasks ifTrue: [ ^ self ].
+	self application saveAll.
+	tasksPane ifNil: [
+			tasksPane := self instantiate: NTTasksPresenter on: self application tasksRepository.
+			tasksPane whenNotesRequestedDo: [ self showNotes ] ].
+	self showPane: tasksPane
+]
+
+{ #category : 'accessing' }
+NT3NoteTakerPresenter >> switchButton [
+
+	^ switchButton
+]
+
+{ #category : 'actions' }
+NT3NoteTakerPresenter >> switchPane [
+	"Show the tasks pane instead of the notes, or the notes instead of the tasks pane"
+
+	self isShowingTasks
+		ifTrue: [ self showNotes ]
+		ifFalse: [ self showTasks ]
+]
+
 { #category : 'tags' }
 NT3NoteTakerPresenter >> tagChoiceForSelectedNotes [
 	"Answer the choice of tags for the selected notes, offering the tags of all the notes"
@@ -306,10 +429,34 @@ NT3NoteTakerPresenter >> tagsAction [
 	^ tagsAction
 ]
 
+{ #category : 'accessing' }
+NT3NoteTakerPresenter >> tasksPane [
+
+	^ tasksPane
+]
+
 { #category : 'search' }
 NT3NoteTakerPresenter >> textQuery [
 
 	^ NT3TextQuery text: self searchText
+]
+
+{ #category : 'updating' }
+NT3NoteTakerPresenter >> updateButtons [
+	"The switch button shows where it goes; the search bar searches the notes only"
+
+	| tasks |
+	tasks := self isShowingTasks.
+	switchButton
+		icon: (self iconNamed: (tasks
+						  ifTrue: [ #page ]
+						  ifFalse: [ #checkedBox ]));
+		help: (tasks
+				 ifTrue: [ 'Show the notes' ]
+				 ifFalse: [ 'Show the tasks' ]).
+	folderButton help: (tasks
+			 ifTrue: [ 'Open the tasks folder in the file browser' ]
+			 ifFalse: [ 'Open the notes folder in the file browser' ])
 ]
 
 { #category : 'search' }
@@ -324,6 +471,8 @@ NT3NoteTakerPresenter >> updateSearch [
 
 { #category : 'events' }
 NT3NoteTakerPresenter >> windowClosed [
+	"Save the edited notes, and the pending Text edit of the tasks pane when its text can be read"
 
-	self application saveAll
+	self application saveAll.
+	tasksPane ifNotNil: [ tasksPane applyPendingText ]
 ]

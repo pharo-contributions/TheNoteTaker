@@ -5,7 +5,7 @@ I manage the tasks stored in one folder: one task per `.md` file.
 
 - I load every task file of my folder, save a task to its file (updating its status and modification date first), and create and delete task files.
 - I name new task files with an ISO date prefix and the title (`2026-11-04_pharo14_release.md`); files never move afterwards.
-- I answer the sections of the open tasks (alphabetically, then 'Unsorted'), the open tasks in file name order, and the closed tasks (finished or abandoned).
+- I answer the projects of the open tasks (alphabetically, then 'No project'), the open tasks in file name order, and the closed tasks (finished or abandoned).
 - I read and save the views of the folder in `views.md`, falling back to the default views when it is missing or cannot be read.
 
 ## Collaborators: 
@@ -19,7 +19,7 @@ I manage the tasks stored in one folder: one task per `.md` file.
 
 - `NTTaskRepository on: aFolderReference`
 - `tasks`, `reload`, `save: aTask`, `newTaskTitled:`, `newTaskTitled:on:`, `remove: aTask`
-- `sectionNames`, `openTasks`, `openTasksInSection: aString`, `closedTasks`, `allTags`
+- `projectNames`, `openTasks`, `openTasksInProject: aString`, `closedTasks`, `allTags`
 - `views` (an `NTItemViewSet`), `saveViews`, `viewsError`
 
 ```
@@ -42,6 +42,11 @@ See `NTTaskRepository class >> #exampleInMemory`.
 
 - `views.md` holds the view configurations and is not read as a task. `reload` reads it again on next use.
 - Files that cannot be parsed are skipped by `reload`; `unreadableFiles` lists them with their error.
+
+## Ids
+
+- New task lists get their title as id, followed by a number when it is taken (`uniqueIdFor:`); saving fixes the id of a task list that had none.
+- `taskWithId:` finds a task list by id, ignoring case, for links from notes; `isId:takenBy:` checks that an id is free.
 "
 Class {
 	#name : 'NTTaskRepository',
@@ -73,7 +78,7 @@ NTTaskRepository class >> exampleInMemory [
 		       minute: 0
 		       second: 0.
 	task := repository newTaskTitled: 'Pharo 14 release' at: day.
-	task section: 'Pharo'.
+	task project: 'Pharo'.
 	(task addItemTitled: 'Freeze API' on: day asDate) markDoneOn: day asDate.
 	task addItemTitled: 'Write release notes' on: day asDate.
 	repository save: task at: day.
@@ -102,6 +107,14 @@ NTTaskRepository class >> viewsFileName [
 ]
 
 { #category : 'queries' }
+NTTaskRepository >> allProjects [
+	"Answer the projects given to task lists, open or closed, alphabetically: the projects to complete a project name with"
+
+	^ (self tasks collect: [ :each | each project ] thenSelect: [ :each | each isNotNil and: [ each isNotEmpty ] ]) asSet asArray
+		  sort
+]
+
+{ #category : 'queries' }
 NTTaskRepository >> allTags [
 
 	^ (self tasks flatCollect: [ :each | each allTags ]) asSet asArray sort
@@ -109,7 +122,7 @@ NTTaskRepository >> allTags [
 
 { #category : 'queries' }
 NTTaskRepository >> closedTasks [
-	"Answer the finished and abandoned tasks, shown in their own special section."
+	"Answer the finished and abandoned tasks, shown in their own special project."
 
 	^ self tasks select: [ :each | each isClosed ]
 ]
@@ -150,6 +163,13 @@ NTTaskRepository >> initialize [
 NTTaskRepository >> isFileTaken: aFileReference [
 
 	^ aFileReference exists or: [ self tasks anySatisfy: [ :each | each fileReference = aFileReference ] ]
+]
+
+{ #category : 'ids' }
+NTTaskRepository >> isId: aString takenBy: aTask [
+	"Answer whether another task list than aTask has the id aString"
+
+	^ self tasks anySatisfy: [ :each | each ~~ aTask and: [ each id sameAs: aString ] ]
 ]
 
 { #category : 'loading' }
@@ -206,11 +226,12 @@ NTTaskRepository >> newTaskTitled: aString [
 
 { #category : 'tasks' }
 NTTaskRepository >> newTaskTitled: aString at: aDateAndTime [
-	"Create a task, give it a new file named after the date and the title, and save it."
+	"Create a task, give it a new file named after the date and the title and an id prefilled with the title, and save it."
 
 	| task |
 	task := NTTask title: aString.
 	task creationDate: aDateAndTime.
+	task id: (self uniqueIdFor: aString).
 	task fileReference: (self newFileForTitle: aString on: aDateAndTime asDate).
 	self tasks add: task.
 	self save: task at: aDateAndTime.
@@ -237,9 +258,22 @@ NTTaskRepository >> openTasks [
 ]
 
 { #category : 'queries' }
-NTTaskRepository >> openTasksInSection: aSectionName [
+NTTaskRepository >> openTasksInProject: aProjectName [
 
-	^ self tasks select: [ :each | each isOpen and: [ each sectionName = aSectionName ] ]
+	^ self tasks select: [ :each | each isOpen and: [ each projectName = aProjectName ] ]
+]
+
+{ #category : 'queries' }
+NTTaskRepository >> projectNames [
+	"Answer the projects of the open tasks, alphabetically, with 'No project' last."
+
+	| unsorted names sorted |
+	unsorted := NTTask unsortedProjectName.
+	names := (self tasks select: [ :each | each isOpen ] thenCollect: [ :each | each projectName ]) asSet.
+	sorted := (names reject: [ :each | each = unsorted ]) asArray sort.
+	^ (names includes: unsorted)
+		  ifTrue: [ sorted copyWith: unsorted ]
+		  ifFalse: [ sorted ]
 ]
 
 { #category : 'loading' }
@@ -265,7 +299,7 @@ NTTaskRepository >> save: aTask [
 
 { #category : 'tasks' }
 NTTaskRepository >> save: aTask at: aDateAndTime [
-	"Apply the status rules, record the modification time and write the file of aTask. Its file never changes once given."
+	"Apply the status rules, record the modification time, fix the id (a task list without one gets its title) and write the file of aTask. Its file never changes once given."
 
 	| file |
 	aTask fileReference ifNil: [
@@ -275,6 +309,7 @@ NTTaskRepository >> save: aTask at: aDateAndTime [
 	file parent = folder ifFalse: [ ^ self error: ('The task {1} belongs to another folder' format: { aTask title printString }) ].
 	aTask updateStatusOn: aDateAndTime asDate.
 	aTask lastModificationDate: aDateAndTime.
+	aTask fixId.
 	folder ensureCreateDirectory.
 	file ensureDelete.
 	file writeStreamDo: [ :stream | stream nextPutAll: (NTTaskWriter write: aTask) ]
@@ -290,23 +325,17 @@ NTTaskRepository >> saveViews [
 	viewsError := nil
 ]
 
-{ #category : 'queries' }
-NTTaskRepository >> sectionNames [
-	"Answer the sections of the open tasks, alphabetically, with 'Unsorted' last."
-
-	| unsorted names sorted |
-	unsorted := NTTask unsortedSectionName.
-	names := (self tasks select: [ :each | each isOpen ] thenCollect: [ :each | each sectionName ]) asSet.
-	sorted := (names reject: [ :each | each = unsorted ]) asArray sort.
-	^ (names includes: unsorted)
-		  ifTrue: [ sorted copyWith: unsorted ]
-		  ifFalse: [ sorted ]
-]
-
 { #category : 'loading' }
 NTTaskRepository >> taskFiles [
 
 	^ folder files select: [ :each | each extension = 'md' and: [ each basename ~= self class viewsFileName ] ]
+]
+
+{ #category : 'ids' }
+NTTaskRepository >> taskWithId: aString [
+	"Answer the task list whose id is aString, ignoring case, or nil"
+
+	^ self tasks detect: [ :each | each id sameAs: aString ] ifNone: [ nil ]
 ]
 
 { #category : 'accessing' }
@@ -314,6 +343,19 @@ NTTaskRepository >> tasks [
 
 	tasks ifNil: [ self loadTasks ].
 	^ tasks
+]
+
+{ #category : 'ids' }
+NTTaskRepository >> uniqueIdFor: aString [
+	"Answer aString, or aString followed by a number when another task list has this id"
+
+	| candidate index |
+	candidate := aString.
+	index := 1.
+	[ self taskWithId: candidate ] whileNotNil: [
+			index := index + 1.
+			candidate := aString , ' ' , index printString ].
+	^ candidate
 ]
 
 { #category : 'accessing' }

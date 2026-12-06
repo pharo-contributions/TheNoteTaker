@@ -6,7 +6,7 @@ The format is a metadata block followed by checkbox lines:
 ```
 {
   ""title"" : ""Pharo 14 release"",
-  ""section"" : ""Pharo"",
+  ""project"" : ""Pharo"",
   ""status"" : ""open""
 }
 
@@ -47,6 +47,14 @@ See `NTTaskReader class >> #exampleReader`.
 - Annotations start at a word beginning with `@` or `#`; words between annotations that are not annotations are appended to the title.
 - This reader will be replaced by a Microdown visitor once Microdown understands `[x]` and `@key(...)`; `NTTaskWriter` round-trip tests are the contract.
 - After reading, the task status is updated from the items (items win over a stale status, except `#abandoned`).
+
+## Free text
+
+The body of a task is typed freely; only the lines starting with ""- "" are items:
+- `- [ ] title` and `- [x] title` are open and done items; a plain bullet, `- title`, is an open item, written back as `- [ ] title`;
+- an indented line just below an item (or its description) is part of its description;
+- every other line (headings, notes, `* text`, `#tag` alone, blank lines) is free text, kept as written: given to the item below it (`NTTaskItem>>#textBefore`), or to the task after the last item (`NTTask>>#textAfter`). The blank lines starting and ending the body are dropped.
+Only an item line can be invalid, for instance a key without its closing parenthesis.
 "
 Class {
 	#name : 'NTTaskReader',
@@ -93,7 +101,7 @@ NTTaskReader class >> scriptReadTask [
 	<script>
 	(self read: '{
   "title" : "Pharo 14 release",
-  "section" : "Pharo"
+  "project" : "Pharo"
 }
 
 - [x] Freeze API @done(2026-11-02)
@@ -160,6 +168,14 @@ NTTaskReader >> initialize [
 ]
 
 { #category : 'private - items' }
+NTTaskReader >> isBulletLine: aString [
+	"Answer whether aString is a plain bullet, '- text', read as an open item"
+
+	^ aString size > 2 and: [
+		  aString first = $- and: [ (aString at: 2) = Character space and: [ (aString allButFirst: 2) trimBoth isNotEmpty ] ] ]
+]
+
+{ #category : 'private - items' }
 NTTaskReader >> isItemLine: aString [
 
 	^ aString size >= 5 and: [
@@ -171,7 +187,8 @@ NTTaskReader >> isItemLine: aString [
 NTTaskReader >> metadataAt: aKey put: aValue startingAt: aLineNumber [
 
 	aKey = 'title' ifTrue: [ ^ task title: aValue ].
-	aKey = 'section' ifTrue: [ ^ task section: aValue ].
+	aKey = 'id' ifTrue: [ ^ task id: aValue ].
+	aKey = 'project' ifTrue: [ ^ task project: aValue ].
 	aKey = 'status' ifTrue: [
 			(NTTask statuses includes: aValue asSymbol) ifFalse: [
 				self errorAt: aLineNumber reason: 'unknown status ' , aValue printString ].
@@ -218,13 +235,17 @@ NTTaskReader >> readAnnotationsFrom: aStream into: anItem on: aLine [
 
 { #category : 'reading' }
 NTTaskReader >> readItemLine: aString [
-	"Answer the item written on one checkbox line, such as '- [ ] Call Bob @due(2026-11-12) #admin'."
+	"Answer the item written on one checkbox line, such as '- [ ] Call Bob @due(2026-11-12) #admin', or on a plain bullet line, '- Call Bob', read as an open item."
 
 	| item stream |
-	(self isItemLine: aString) ifFalse: [ self errorOn: aString reason: 'item line "- [ ] title" expected' ].
 	item := NTTaskItem new.
-	item isDone: (aString at: 4) ~= Character space.
-	stream := (aString allButFirst: 5) trimBoth readStream.
+	(self isItemLine: aString)
+		ifTrue: [
+				item isDone: (aString at: 4) ~= Character space.
+				stream := (aString allButFirst: 5) trimBoth readStream ]
+		ifFalse: [
+				(self isBulletLine: aString) ifFalse: [ self errorOn: aString reason: 'item line "- [ ] title" or "- title" expected' ].
+				stream := (aString allButFirst: 2) trimBoth readStream ].
 	item title: (self readAnnotationsFrom: stream into: item on: aString).
 	item title ifEmpty: [ self errorOn: aString reason: 'item title expected' ].
 	^ item
@@ -232,20 +253,32 @@ NTTaskReader >> readItemLine: aString [
 
 { #category : 'private - items' }
 NTTaskReader >> readItems [
-	"Read the item lines and the indented description lines that follow each of them."
+	"Read the body: the item lines ('- [ ] title' or '- title'), the indented description lines just below an item, and the free text around them, kept as written.
+	Free text is given to the item below it, or to the task when it comes after the last item. The blank lines starting and ending the body are not kept"
 
-	| item |
+	| item freeLines |
 	item := nil.
+	freeLines := OrderedCollection new.
 	index to: lines size do: [ :lineIndex |
 			| line |
 			index := lineIndex.
 			line := lines at: lineIndex.
-			line isAllSeparators ifFalse: [
-					line first isSeparator
-						ifTrue: [
-								item ifNil: [ self errorOn: line reason: 'description without an item above it' ].
-								self addDescriptionLine: line to: item ]
-						ifFalse: [ item := task addItem: (self readItemLine: line) ] ] ]
+			line isAllSeparators
+				ifTrue: [ (item isNotNil or: [ freeLines isNotEmpty ]) ifTrue: [ freeLines add: '' ] ]
+				ifFalse: [
+						((self isItemLine: line) or: [ self isBulletLine: line ])
+							ifTrue: [
+									item := task addItem: (self readItemLine: line).
+									item textBefore: (self textOf: freeLines).
+									freeLines := OrderedCollection new ]
+							ifFalse: [
+									(line first isSeparator and: [ item isNotNil and: [ freeLines allSatisfy: [ :each | each isEmpty ] ] ])
+										ifTrue: [
+												freeLines := OrderedCollection new.
+												self addDescriptionLine: line to: item ]
+										ifFalse: [ freeLines add: line ] ] ] ].
+	[ freeLines isNotEmpty and: [ freeLines last isEmpty ] ] whileTrue: [ freeLines removeLast ].
+	task textAfter: (self textOf: freeLines)
 ]
 
 { #category : 'private - items' }
@@ -295,4 +328,15 @@ NTTaskReader >> readWordFrom: aStream [
 NTTaskReader >> skipBlankLines [
 
 	[ index <= lines size and: [ (lines at: index) isAllSeparators ] ] whileTrue: [ index := index + 1 ]
+]
+
+{ #category : 'private - items' }
+NTTaskReader >> textOf: someLines [
+	"Answer free text lines as written, each ended by a line feed"
+
+	^ String streamContents: [ :stream |
+			  someLines do: [ :each |
+					  stream
+						  nextPutAll: each;
+						  nextPut: Character lf ] ]
 ]

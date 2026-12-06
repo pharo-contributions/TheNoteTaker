@@ -1,10 +1,12 @@
 "
-I edit one task: its title, its section, its status, and its items in two tabs, List and Text.
+I edit one task: its title, its project, its status, and its items in two tabs, Text then List. A task opens on the Text tab, the first place for input: people type their tasks freely there, and the List tab is for ticking and fine edits.
 
 ## Responsibility:
 
-- I show the title and the section (applied when Enter is pressed), the status, and a button to abandon or reopen the task.
-- My List tab edits the items; my Text tab shows the raw file. Leaving the Text tab reads the text back; when a line cannot be read I stay on the Text tab, select the line and say why.
+- I show the title, the project and the id (applied when Enter is pressed, or by Save), the status, and a button to abandon or reopen the task; below them, a reminder of the keys and tags of an item line (`keysHint`).
+- My List tab edits the items; my Text tab, selected when a task is shown, shows the body of the file without its metadata block (the title and project have their own fields): the items and the free text around them (see the comment of `NTTaskReader`). While empty it shows the convention (`NTTaskEditorPresenter class>>#textConvention`), also its help. The text read back replaces the items and free text only: the metadata of the task is kept.
+- A Text edit is read back and saved when the Text tab is left, on Cmd+S, or when my owner calls `applyPendingText` before it shows another task. When a line cannot be read I stay on the Text tab, select the line and say why.
+- When the task changes elsewhere (the List tab, a view), the Text tab shows it again, unless it holds an edit.
 - I save the task to the repository after every change and tell my owner, so it can refresh.
 
 ## Collaborators: 
@@ -18,8 +20,9 @@ I edit one task: its title, its section, its status, and its items in two tabs, 
 
 - `NTTaskEditorPresenter newApplication: anApplication model: aTask`, then `repository:`
 - `whenTaskSavedDo: aBlock`
-- `applyTitle`, `applySection`, `toggleAbandon`, `showListPage`, `showTextPage`, `saveTask`
-- `isOnListPage`, `isEditingText` (a Text edit is pending)
+- `applyTitle`, `applyProject`, `toggleAbandon`, `showListPage`, `showTextPage`, `saveTask`
+- `isOnListPage`, `isEditingText` (the Text tab is shown or could not be left), `hasPendingText` (its text was edited)
+- `applyPendingText` answers #saved, #unchanged or #invalid; `refreshText`
 
 See `NTTaskEditorPresenter class >> #exampleInMemory`.
 
@@ -28,10 +31,20 @@ See `NTTaskEditorPresenter class >> #exampleInMemory`.
 - `notebook`: an `SpNotebookPresenter` with the List page (`itemsPresenter`) and the Text page (`textPresenter`).
 - `errorLabel`: shows why the text could not be read.
 - `savedBlock`: evaluated with the task after each save.
+- `shownText`: the text the Text tab showed last; the tab holds an edit when its text differs.
 
 ### Implementation Points
 
 - The notebook ignores a page change made while it announces the previous one, so going back to the Text tab after an invalid text is deferred (`SpApplication>>#defer:`).
+
+## Saving and focus
+
+- The Save button below the text and Cmd+S (the accept key of the text editor, announced by Spec as a submit) save what was typed: the title, project and id typed without Enter, then the text (`save`).
+- Tab goes from the title to the project, then to the text (`focusOrder`; my owners include me in theirs: `NTTasksPresenter` and `NT3NoteTakerPresenter>>#presentersInFocusOrder`). The id field is reached with the mouse.
+- The project field completes the name being typed with the projects of the task lists (`projectCompletion`, `NTTaskRepository>>#allProjects`), matching any part of their name, ignoring case.
+- The status label is empty while the task list is open; it says Finished (all items done) or Abandoned.
+- The id is what notes use to refer to the task list: its title by default. An empty id gives back the title; an id of another task list is refused, and the error line says so.
+- Without task list shown, the fields stay editable and Save creates a task list from them (`createTaskFromFields`); a name is needed. The text has a Save item in its context menu.
 "
 Class {
 	#name : 'NTTaskEditorPresenter',
@@ -39,9 +52,7 @@ Class {
 	#instVars : [
 		'repository',
 		'titleInput',
-		'sectionInput',
 		'statusLabel',
-		'abandonButton',
 		'notebook',
 		'listPage',
 		'textPage',
@@ -50,7 +61,12 @@ Class {
 		'errorLabel',
 		'savedBlock',
 		'isShowingText',
-		'isSwitchingPage'
+		'isSwitchingPage',
+		'shownText',
+		'keysHintLabel',
+		'saveButton',
+		'projectInput',
+		'idInput'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -67,20 +83,59 @@ NTTaskEditorPresenter class >> exampleInMemory [
 		  yourself
 ]
 
-{ #category : 'accessing' }
-NTTaskEditorPresenter >> abandonButton [
+{ #category : 'documentation' }
+NTTaskEditorPresenter class >> keysHint [
+	"Answer the reminder of the keys and tags of a task line, shown between the title and the tabs"
 
-	^ abandonButton
+	^ '@due(2026-12-01) @prio(high) @waitingOthers(Stef) #tag'
+]
+
+{ #category : 'documentation' }
+NTTaskEditorPresenter class >> textConvention [
+	"Answer how to write tasks in the Text tab, shown while it is empty and as its help"
+
+	^ 'Type freely. Only the lines starting with "- " become tasks:
+- [ ] an open task
+- [x] a done task
+- a task written quickly, saved as "- [ ] ..."
+  an indented line below a task is its description
+Add to a task: @due(2026-12-20) @start(2026-12-01) @prio(high) @waitingOthers(Marcus) #tag
+Any other line (headings, notes, blank lines) is kept as written.
+Cmd+S saves.'
 ]
 
 { #category : 'actions' }
-NTTaskEditorPresenter >> applySection [
-	"An empty section removes the task from its section: it goes to Unsorted."
+NTTaskEditorPresenter >> applyId [
+	"Apply the id typed in its field (Enter) and save"
 
-	| section |
 	self model ifNil: [ ^ self ].
-	section := sectionInput text asString trimBoth.
-	self model section: (section ifEmpty: [ nil ]).
+	self takeTypedId ifTrue: [ self saveTask ]
+]
+
+{ #category : 'actions' }
+NTTaskEditorPresenter >> applyPendingText [
+	"Apply what was typed and not saved yet: the title and the project typed without Enter, then the text of the Text tab, and save the task.
+	Answer #saved, #unchanged when there was nothing to apply, or #invalid when the text cannot be read: the error is then shown and the edit stays pending"
+
+	| fieldsChanged |
+	self model ifNil: [ ^ #unchanged ].
+	fieldsChanged := self takeTypedFields.
+	self hasPendingText ifFalse: [
+			fieldsChanged ifFalse: [ ^ #unchanged ].
+			self saveTask.
+			^ #saved ].
+	self readTextIfInvalid: [ ^ #invalid ].
+	^ #saved
+]
+
+{ #category : 'actions' }
+NTTaskEditorPresenter >> applyProject [
+	"An empty project removes the task from its project: it goes to Unsorted."
+
+	| project |
+	self model ifNil: [ ^ self ].
+	project := projectInput text asString trimBoth.
+	self model project: (project ifEmpty: [ nil ]).
 	self saveTask
 ]
 
@@ -99,9 +154,35 @@ NTTaskEditorPresenter >> applyTitle [
 NTTaskEditorPresenter >> connectPresenters [
 
 	titleInput whenSubmitDo: [ :text | self applyTitle ].
-	sectionInput whenSubmitDo: [ :text | self applySection ].
+	projectInput whenSubmitDo: [ :text | self applyProject ].
+	idInput whenSubmitDo: [ :text | self applyId ].
 	itemsPresenter whenItemsChangedDo: [ self saveTask ].
-	notebook whenSelectedPageChangedDo: [ :page | self pageChangedTo: page ]
+	notebook whenSelectedPageChangedDo: [ :page | self pageChangedTo: page ].
+	"Cmd+S is the accept key of the text editor: Spec announces it as a submit"
+	textPresenter whenSubmitDo: [ :text | self save ]
+]
+
+{ #category : 'actions' }
+NTTaskEditorPresenter >> createTaskFromFields [
+	"Create a task list from the name, project, id and text typed in the empty editor, and save it. A name is needed"
+
+	| title project id text |
+	repository ifNil: [ ^ self ].
+	title := titleInput text asString trimBoth.
+	title ifEmpty: [
+			errorLabel label: 'Give the task list a name to create it'.
+			^ titleInput takeKeyboardFocus ].
+	[ NTTaskReader read: textPresenter text asString ]
+		on: NTTaskParseError
+		do: [ :error | ^ self showError: error ].
+	project := projectInput text.
+	id := idInput text.
+	text := textPresenter text.
+	self model: (repository newTaskTitled: title).
+	projectInput text: project.
+	idInput text: id.
+	textPresenter text: text.
+	self applyPendingText = #saved ifFalse: [ self saveTask ]
 ]
 
 { #category : 'layout' }
@@ -112,13 +193,21 @@ NTTaskEditorPresenter >> defaultLayout [
 		  add: (SpBoxLayout newLeftToRight
 				   spacing: 4;
 				   add: titleInput;
-				   add: sectionInput width: 150;
+				   add: 'Project' expand: false;
+				   add: projectInput width: 150;
+				   add: 'Id' expand: false;
+				   add: idInput width: 150;
 				   add: statusLabel width: 80;
-				   add: abandonButton expand: false;
 				   yourself)
 		  expand: false;
+		  add: keysHintLabel expand: false;
 		  add: notebook;
-		  add: errorLabel expand: false;
+		  add: (SpBoxLayout newLeftToRight
+				   spacing: 4;
+				   add: errorLabel;
+				   add: saveButton expand: false;
+				   yourself)
+		  expand: false;
 		  yourself
 ]
 
@@ -127,13 +216,26 @@ NTTaskEditorPresenter >> enterTextPage [
 
 	isShowingText := true.
 	errorLabel label: ''.
-	textPresenter text: (self model ifNil: [ '' ] ifNotNil: [ :task | NTTaskWriter write: task ])
+	self showModelText
 ]
 
 { #category : 'accessing' }
 NTTaskEditorPresenter >> errorLabel [
 
 	^ errorLabel
+]
+
+{ #category : 'testing' }
+NTTaskEditorPresenter >> hasPendingText [
+	"Answer whether the text of the Text tab was edited since it was shown"
+
+	^ isShowingText and: [ self model isNotNil and: [ textPresenter text asString ~= shownText ] ]
+]
+
+{ #category : 'accessing' }
+NTTaskEditorPresenter >> idInput [
+
+	^ idInput
 ]
 
 { #category : 'initialization' }
@@ -143,25 +245,52 @@ NTTaskEditorPresenter >> initializePresenters [
 	isShowingText := false.
 	isSwitchingPage := false.
 	titleInput := self newTextInput
-		              placeholder: 'Title, then Enter';
+		              placeholder: 'Task list name';
 		              yourself.
-	sectionInput := self newTextInput
-		                placeholder: 'Section, then Enter';
+	projectInput := self newTextInput
+		                placeholder: 'Project';
+		                entryCompletion: self projectCompletion;
 		                yourself.
+	idInput := self newTextInput
+		           placeholder: 'Id, to link from notes';
+		           help: 'The id notes use to refer to this task list, its title by default';
+		           yourself.
 	statusLabel := self newLabel.
-	abandonButton := self newButton
-		                 label: 'Abandon';
-		                 action: [ self toggleAbandon ];
-		                 yourself.
 	itemsPresenter := self instantiate: NTTaskItemsPresenter.
-	textPresenter := self newText.
+	textPresenter := self newText
+		                 placeholder: self class textConvention;
+		                 help: self class textConvention;
+		                 yourself.
+	textPresenter actions: (SpActionGroup new
+			 add: (SpAction new
+					  name: 'Save';
+					  description: 'Save the task list (Cmd+S)';
+					  action: [ self save ];
+					  yourself);
+			 yourself).
 	errorLabel := self newLabel.
+	saveButton := self newButton
+		              label: 'Save';
+		              icon: (self iconNamed: #smallSave);
+		              help: 'Save the task list (Cmd+S)';
+		              action: [ self save ];
+		              yourself.
+	keysHintLabel := self newLabel
+		                 label: self class keysHint;
+		                 addStyle: 'dim';
+		                 yourself.
 	listPage := SpNotebookPage title: 'List' provider: [ itemsPresenter ].
 	textPage := SpNotebookPage title: 'Text' provider: [ textPresenter ].
+	"the Text tab comes first: people type their tasks freely, the List tab is for ticking and fine edits"
 	notebook := self newNotebook
-		            addPage: listPage;
 		            addPage: textPage;
-		            yourself
+		            addPage: listPage;
+		            yourself.
+	"Tab goes from the title to the project, then to the text"
+	self focusOrder
+		add: titleInput;
+		add: projectInput;
+		add: textPresenter
 ]
 
 { #category : 'private - pages' }
@@ -195,21 +324,17 @@ NTTaskEditorPresenter >> itemsPresenter [
 	^ itemsPresenter
 ]
 
+{ #category : 'accessing' }
+NTTaskEditorPresenter >> keysHintLabel [
+
+	^ keysHintLabel
+]
+
 { #category : 'private - pages' }
 NTTaskEditorPresenter >> leaveTextPage [
 
-	| parsed |
-	self model ifNil: [ ^ isShowingText := false ].
-	parsed := [ NTTaskReader read: textPresenter text asString ]
-		          on: NTTaskParseError
-		          do: [ :error |
-				          self showError: error.
-				          ^ self ].
-	isShowingText := false.
-	errorLabel label: ''.
-	self model replaceContentsFrom: parsed.
-	self updatePresenter.
-	self saveTask
+	(self readTextIfInvalid: [ ^ self ]) ifNil: [ ^ isShowingText := false ].
+	isShowingText := false
 ]
 
 { #category : 'initialization' }
@@ -233,6 +358,61 @@ NTTaskEditorPresenter >> pageChangedTo: aPage [
 	isShowingText ifTrue: [ self leaveTextPage ]
 ]
 
+{ #category : 'initialization' }
+NTTaskEditorPresenter >> projectCompletion [
+	"Complete the project being typed with the projects of the other task lists, matching any part of their name, ignoring case"
+
+	^ EntryCompletion new
+		  dataSourceBlock: [ :text | self projectsMatching: text ];
+		  filterBlock: [ :project :text | true ];
+		  chooseBlock: [ :project | projectInput text: project ];
+		  yourself
+]
+
+{ #category : 'accessing' }
+NTTaskEditorPresenter >> projectInput [
+
+	^ projectInput
+]
+
+{ #category : 'private' }
+NTTaskEditorPresenter >> projectsMatching: aString [
+	"Answer the existing projects whose name includes aString, ignoring case; all of them when aString is empty"
+
+	| typed |
+	repository ifNil: [ ^ #(  ) ].
+	typed := aString asString trimBoth.
+	^ repository allProjects select: [ :each | typed isEmpty or: [ each includesSubstring: typed caseSensitive: false ] ]
+]
+
+{ #category : 'private - pages' }
+NTTaskEditorPresenter >> readTextIfInvalid: aBlock [
+	"Read the items and free text of the Text tab into the model and save it; answer the model, or nil when there is none.
+	When the text cannot be read, show the error and answer the value of aBlock"
+
+	| text parsed |
+	self model ifNil: [ ^ nil ].
+	text := textPresenter text asString.
+	parsed := [ NTTaskReader read: text ]
+		          on: NTTaskParseError
+		          do: [ :error |
+				          self showError: error.
+				          ^ aBlock value ].
+	shownText := text.
+	errorLabel label: ''.
+	self model replaceItemsFrom: parsed.
+	self updateFields.
+	self saveTask.
+	^ self model
+]
+
+{ #category : 'updating' }
+NTTaskEditorPresenter >> refreshText [
+	"Show the model again on the Text tab after it changed elsewhere (the List tab, a view), unless the tab holds an edit"
+
+	self hasPendingText ifFalse: [ self showModelText ]
+]
+
 { #category : 'accessing' }
 NTTaskEditorPresenter >> repository [
 
@@ -246,19 +426,29 @@ NTTaskEditorPresenter >> repository: aTaskRepository [
 ]
 
 { #category : 'actions' }
+NTTaskEditorPresenter >> save [
+	"Save what was typed: the name, project and id changed without Enter, and the text of the Text tab (Save button, Cmd+S, menu of the text).
+	Without task list shown, create one from what was typed"
+
+	self model ifNil: [ ^ self createTaskFromFields ].
+	self applyPendingText = #saved ifFalse: [ self saveTask ]
+]
+
+{ #category : 'accessing' }
+NTTaskEditorPresenter >> saveButton [
+
+	^ saveButton
+]
+
+{ #category : 'actions' }
 NTTaskEditorPresenter >> saveTask [
-	"Write the task to its file, show its new status and tell my owner."
+	"Write the task to its file, show its new status and tell my owner. The Text tab then shows the task as saved, unless it holds an edit"
 
 	self model ifNil: [ ^ self ].
 	repository ifNotNil: [ repository save: self model ].
 	self updateStatus.
+	self refreshText.
 	savedBlock value: self model
-]
-
-{ #category : 'accessing' }
-NTTaskEditorPresenter >> sectionInput [
-
-	^ sectionInput
 ]
 
 { #category : 'private - pages' }
@@ -275,6 +465,14 @@ NTTaskEditorPresenter >> showError: aParseError [
 NTTaskEditorPresenter >> showListPage [
 
 	notebook selectPage: listPage
+]
+
+{ #category : 'private - pages' }
+NTTaskEditorPresenter >> showModelText [
+	"Show the items of the model on the Text tab, as written in its file. The metadata block is hidden: the title and project have their own fields"
+
+	shownText := self model ifNil: [ '' ] ifNotNil: [ :task | NTTaskWriter writeItemsOf: task ].
+	textPresenter text: shownText
 ]
 
 { #category : 'actions' }
@@ -296,6 +494,41 @@ NTTaskEditorPresenter >> switchToPage: aPage [
 	isSwitchingPage := true.
 	[ notebook selectPage: aPage ] ensure: [ isSwitchingPage := false ].
 	isShowingText := aPage = textPage
+]
+
+{ #category : 'private' }
+NTTaskEditorPresenter >> takeTypedFields [
+	"Put the title, the project and the id typed in their fields into the model, without saving it; answer whether one of them changed.
+	An empty title is ignored; an empty id gives back the title as id; an id of another task list is refused and said in the error line"
+
+	| title project changed |
+	changed := false.
+	title := titleInput text asString trimBoth.
+	(title isNotEmpty and: [ title ~= self model title ]) ifTrue: [
+			self model title: title.
+			changed := true ].
+	project := projectInput text asString trimBoth ifEmpty: [ nil ].
+	project ~= self model project ifTrue: [
+			self model project: project.
+			changed := true ].
+	self takeTypedId ifTrue: [ changed := true ].
+	^ changed
+]
+
+{ #category : 'private' }
+NTTaskEditorPresenter >> takeTypedId [
+	"Put the id typed in its field into the model; answer whether it changed. An empty id gives back the title as id. An id of another task list is refused: the field shows the id of the model again and the error line says why"
+
+	| typed |
+	typed := idInput text asString trimBoth ifEmpty: [ self model title ].
+	typed = self model id ifTrue: [ ^ false ].
+	(repository isNotNil and: [ repository isId: typed takenBy: self model ]) ifTrue: [
+			errorLabel label: ('Another task list has the id {1}' format: { typed printString }).
+			idInput text: self model id.
+			^ false ].
+	self model id: typed.
+	idInput text: typed.
+	^ true
 ]
 
 { #category : 'accessing' }
@@ -321,31 +554,37 @@ NTTaskEditorPresenter >> toggleAbandon [
 ]
 
 { #category : 'updating' }
-NTTaskEditorPresenter >> updatePresenter [
-	"Show the model; a pending Text edit of the previous task is dropped."
+NTTaskEditorPresenter >> updateFields [
+	"Show the title, project, id, items and status of the model. Without model the fields stay editable: what is typed there creates a task list when saved"
 
 	| task |
 	task := self model.
 	titleInput text: (task ifNil: [ '' ] ifNotNil: [ task title ]).
-	sectionInput text: ((task ifNotNil: [ task section ]) ifNil: [ '' ]).
-	titleInput enabled: task isNotNil.
-	sectionInput enabled: task isNotNil.
+	projectInput text: ((task ifNotNil: [ task project ]) ifNil: [ '' ]).
+	idInput text: (task ifNil: [ '' ] ifNotNil: [ task id ]).
 	itemsPresenter model: task.
 	errorLabel label: ''.
-	self switchToPage: listPage.
 	self updateStatus
 ]
 
-{ #category : 'initialization' }
+{ #category : 'updating' }
+NTTaskEditorPresenter >> updatePresenter [
+	"Show the model on the Text tab, the default one. Pending Text edits are applied by my owner before it changes my model: see applyPendingText"
+
+	self updateFields.
+	self switchToPage: textPage.
+	self showModelText
+]
+
+{ #category : 'updating' }
 NTTaskEditorPresenter >> updateStatus [
+	"The status label only says when the task list is no longer open: Finished (all its items are done) or Abandoned"
 
 	| task |
 	task := self model.
-	statusLabel label: (task ifNil: [ '' ] ifNotNil: [ task status asString ]).
-	abandonButton label: ((task isNotNil and: [ task isAbandoned ])
-			 ifTrue: [ 'Reopen' ]
-			 ifFalse: [ 'Abandon' ]).
-	abandonButton enabled: (task isNotNil and: [ task isFinished not ])
+	statusLabel label: ((task isNil or: [ task isOpen ])
+			 ifTrue: [ '' ]
+			 ifFalse: [ task status asString capitalized ])
 ]
 
 { #category : 'actions' }

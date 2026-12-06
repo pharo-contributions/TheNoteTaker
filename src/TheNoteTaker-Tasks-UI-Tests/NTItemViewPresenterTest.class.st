@@ -20,7 +20,7 @@ NTItemViewPresenterTest >> presenterOn: aView [
 NTItemViewPresenterTest >> testEntriesOfTheView [
 
 	| presenter |
-	self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes @due(2026-11-12)' '- [ ] later @due(2026-12-01)' ).
+	self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes @due(2026-11-12)' '- [ ] later @due(2026-12-01)' ).
 	presenter := self presenterOn: ((NTItemView named: 'This week')
 			              period: 'week';
 			              yourself).
@@ -32,8 +32,8 @@ NTItemViewPresenterTest >> testEntriesOfTheView [
 NTItemViewPresenterTest >> testFilterHidesEmptyGroups [
 
 	| presenter |
-	self task: 'Release' section: 'Pharo' lines: #( '- [ ] r1 @due(2026-11-12)' ).
-	self task: 'Paper' section: 'Research' lines: #( '- [ ] p1 @due(2026-11-11)' ).
+	self task: 'Release' project: 'Pharo' lines: #( '- [ ] r1 @due(2026-11-12)' ).
+	self task: 'Paper' project: 'Research' lines: #( '- [ ] p1 @due(2026-11-11)' ).
 	presenter := self presenterOn: self weekGroupedByTask.
 	presenter filter: 'r1'.
 	self assert: presenter roots asArray equals: #( 'Release' )
@@ -43,7 +43,7 @@ NTItemViewPresenterTest >> testFilterHidesEmptyGroups [
 NTItemViewPresenterTest >> testFilterNarrowsEntries [
 
 	| presenter |
-	self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes #release' '- [ ] slides' ).
+	self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes #release' '- [ ] slides' ).
 	presenter := self presenterOn: (NTItemView named: 'All').
 	presenter filter: '#release'.
 	self assert: (self titlesOf: presenter entries) equals: #( 'notes' ).
@@ -54,8 +54,8 @@ NTItemViewPresenterTest >> testFilterNarrowsEntries [
 NTItemViewPresenterTest >> testGroupsAreRoots [
 
 	| presenter |
-	self task: 'Release' section: 'Pharo' lines: #( '- [ ] r1 @due(2026-11-12)' '- [ ] r2 @due(2026-11-13)' ).
-	self task: 'Paper' section: 'Research' lines: #( '- [ ] p1 @due(2026-11-11)' ).
+	self task: 'Release' project: 'Pharo' lines: #( '- [ ] r1 @due(2026-11-12)' '- [ ] r2 @due(2026-11-13)' ).
+	self task: 'Paper' project: 'Research' lines: #( '- [ ] p1 @due(2026-11-11)' ).
 	presenter := self presenterOn: self weekGroupedByTask.
 	self assert: presenter roots asArray equals: #( 'Paper' 'Release' ).
 	self assert: (self titlesOf: (presenter childrenOf: 'Release')) equals: #( 'r1' 'r2' )
@@ -65,7 +65,7 @@ NTItemViewPresenterTest >> testGroupsAreRoots [
 NTItemViewPresenterTest >> testNoViewShowsNothing [
 
 	| presenter |
-	self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes' ).
+	self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes' ).
 	presenter := (NTItemViewPresenter newApplication: application)
 		             repository: repository;
 		             yourself.
@@ -77,7 +77,7 @@ NTItemViewPresenterTest >> testNoViewShowsNothing [
 NTItemViewPresenterTest >> testRequestTaskOfEntry [
 
 	| task presenter requested |
-	task := self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes' ).
+	task := self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes' ).
 	presenter := self presenterOn: (NTItemView named: 'All').
 	requested := nil.
 	presenter whenTaskRequestedDo: [ :each | requested := each ].
@@ -89,7 +89,7 @@ NTItemViewPresenterTest >> testRequestTaskOfEntry [
 NTItemViewPresenterTest >> testRequestTaskOfGroupDoesNothing [
 
 	| presenter requested |
-	self task: 'Release' section: 'Pharo' lines: #( '- [ ] r1 @due(2026-11-12)' ).
+	self task: 'Release' project: 'Pharo' lines: #( '- [ ] r1 @due(2026-11-12)' ).
 	presenter := self presenterOn: self weekGroupedByTask.
 	requested := nil.
 	presenter whenTaskRequestedDo: [ :each | requested := each ].
@@ -101,7 +101,7 @@ NTItemViewPresenterTest >> testRequestTaskOfGroupDoesNothing [
 NTItemViewPresenterTest >> testTitleShowsNameAndCount [
 
 	| presenter |
-	self task: 'Release' section: 'Pharo' lines: #( '- [ ] a' '- [ ] b' ).
+	self task: 'Release' project: 'Pharo' lines: #( '- [ ] a' '- [ ] b' ).
 	presenter := self presenterOn: (NTItemView named: 'All').
 	self assert: presenter titleLabel label equals: 'All  (2)'
 ]
@@ -110,7 +110,7 @@ NTItemViewPresenterTest >> testTitleShowsNameAndCount [
 NTItemViewPresenterTest >> testToggleDoneItemUnticksIt [
 
 	| task presenter |
-	task := self task: 'Release' section: 'Pharo' lines: #( '- [x] notes @done(2026-11-02)' '- [ ] slides' ).
+	task := self task: 'Release' project: 'Pharo' lines: #( '- [x] notes @done(2026-11-02)' '- [ ] slides' ).
 	presenter := self presenterOn: ((NTItemView named: 'All')
 			              done: true;
 			              yourself).
@@ -122,7 +122,7 @@ NTItemViewPresenterTest >> testToggleDoneItemUnticksIt [
 NTItemViewPresenterTest >> testToggleMarksDoneAndSaves [
 
 	| task presenter |
-	task := self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes' '- [ ] slides' ).
+	task := self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes' '- [ ] slides' ).
 	presenter := self presenterOn: (NTItemView named: 'All').
 	presenter toggle: presenter entries first.
 	self assert: task items first isDone.
@@ -135,7 +135,7 @@ NTItemViewPresenterTest >> testToggleMarksDoneAndSaves [
 NTItemViewPresenterTest >> testToggleNotifiesOwner [
 
 	| presenter changed |
-	self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes' ).
+	self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes' ).
 	presenter := self presenterOn: (NTItemView named: 'All').
 	changed := false.
 	presenter whenItemsChangedDo: [ changed := true ].
@@ -147,7 +147,7 @@ NTItemViewPresenterTest >> testToggleNotifiesOwner [
 NTItemViewPresenterTest >> testUsesTheDayOfTheApplication [
 
 	| presenter |
-	self task: 'Release' section: 'Pharo' lines: #( '- [ ] today @due(2026-11-10)' '- [ ] tomorrow @due(2026-11-11)' ).
+	self task: 'Release' project: 'Pharo' lines: #( '- [ ] today @due(2026-11-10)' '- [ ] tomorrow @due(2026-11-11)' ).
 	presenter := self presenterOn: ((NTItemView named: 'Today')
 			              period: 'today';
 			              yourself).

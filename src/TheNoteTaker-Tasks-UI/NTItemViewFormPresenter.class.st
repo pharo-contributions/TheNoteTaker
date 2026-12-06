@@ -1,5 +1,5 @@
 "
-I am the form that creates or edits a view (`NTItemView`): its name, the sections and tags it looks at, its period, the keys its items must have, and how it groups and sorts them. My model is the view being edited, or nil for a new view; it is changed only when the form is accepted.
+I am the form that creates or edits a view (`NTItemView`): its name, the projects and tags it looks at, its period, the keys its items must have, and how it groups and sorts them. My model is the view being edited, or nil for a new view; it is changed only when the form is accepted.
 
 ## Responsibility:
 
@@ -15,7 +15,7 @@ I am the form that creates or edits a view (`NTItemView`): its name, the section
 
 ## Public API and Key Messages
 
-- `NTItemViewFormPresenter newApplication: anApplication model: aViewOrNil`, then `viewSet: aViewSet sectionNames: names`
+- `NTItemViewFormPresenter newApplication: anApplication model: aViewOrNil`, then `viewSet: aViewSet projectNames: names`
 - `view` (built from the fields), `validationError`, `accept`, `whenAcceptedDo: aBlock`
 - `openDialog` shows me with OK and Cancel buttons.
 
@@ -24,7 +24,7 @@ See `NTItemViewFormPresenter class >> #exampleEditMonthlyReview`.
 ## Internal Representation
 
 - `viewSet`: the `NTItemViewSet` of the repository.
-- One presenter per field: `nameInput`, `sectionsList` (multiple selection), `tagsInput` and `hasInput` (words separated by spaces or commas; a leading # of a tag is ignored), `periodList` and `daysInput` (for 'next N days'), `includeNoDueCheckBox`, `doneCheckBox`, `groupByList`, `sortByList`.
+- One presenter per field: `nameInput`, `projectsList` (multiple selection), `tagsInput` and `hasInput` (words separated by spaces or commas; a leading # of a tag is ignored), `periodList` and `daysInput` (for 'next N days'), `includeNoDueCheckBox`, `doneCheckBox`, `groupByList`, `sortByList`.
 - `errorLabel`: why the form was refused; `acceptBlock`: evaluated with the view after accept.
 "
 Class {
@@ -33,7 +33,6 @@ Class {
 	#instVars : [
 		'viewSet',
 		'nameInput',
-		'sectionsList',
 		'tagsInput',
 		'hasInput',
 		'periodList',
@@ -43,7 +42,8 @@ Class {
 		'groupByList',
 		'sortByList',
 		'errorLabel',
-		'acceptBlock'
+		'acceptBlock',
+		'projectsList'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -56,7 +56,7 @@ NTItemViewFormPresenter class >> exampleEditMonthlyReview [
 	| viewSet |
 	viewSet := NTItemViewSet defaults.
 	^ (self newApplication: NTTasksApplication new model: (viewSet viewNamed: 'Monthly review'))
-		  viewSet: viewSet sectionNames: #( 'Admin' 'Pharo' 'Research' 'Unsorted' );
+		  viewSet: viewSet projectNames: #( 'Admin' 'Pharo' 'Research' 'No project' );
 		  yourself
 ]
 
@@ -101,8 +101,8 @@ NTItemViewFormPresenter >> defaultLayout [
 	^ SpBoxLayout newTopToBottom
 		  spacing: 4;
 		  add: (self row: 'Name' with: nameInput) expand: false;
-		  add: 'Sections (none selected: all)' expand: false;
-		  add: sectionsList height: 110;
+		  add: 'Projects (none selected: all)' expand: false;
+		  add: projectsList height: 110;
 		  add: (self row: 'Tags' with: tagsInput) expand: false;
 		  add: (self row: 'Period' with: (SpBoxLayout newLeftToRight
 						    spacing: 4;
@@ -165,7 +165,7 @@ NTItemViewFormPresenter >> initializePresenters [
 
 	acceptBlock := [ :view |  ].
 	nameInput := self newTextInput.
-	sectionsList := self newList
+	projectsList := self newList
 		                beMultipleSelection;
 		                yourself.
 	tagsInput := self newInputWithPlaceholder: 'work urgent (all of them)'.
@@ -226,6 +226,12 @@ NTItemViewFormPresenter >> periodList [
 	^ periodList
 ]
 
+{ #category : 'accessing' }
+NTItemViewFormPresenter >> projectsList [
+
+	^ projectsList
+]
+
 { #category : 'layout' }
 NTItemViewFormPresenter >> row: aLabel with: aPresenterOrLayout [
 
@@ -234,12 +240,6 @@ NTItemViewFormPresenter >> row: aLabel with: aPresenterOrLayout [
 		  add: aLabel width: 80;
 		  add: aPresenterOrLayout;
 		  yourself
-]
-
-{ #category : 'accessing' }
-NTItemViewFormPresenter >> sectionsList [
-
-	^ sectionsList
 ]
 
 { #category : 'updating' }
@@ -280,8 +280,8 @@ NTItemViewFormPresenter >> updatePresenter [
 	| view |
 	view := self shownView.
 	nameInput text: view name.
-	sectionsList unselectAll.
-	view sections ifNotNil: [ :selected | sectionsList selectItems: selected ].
+	projectsList unselectAll.
+	view projects ifNotNil: [ :selected | projectsList selectItems: selected ].
 	tagsInput text: (String space join: view tags).
 	hasInput text: (String space join: view has).
 	self showPeriodOf: view.
@@ -310,7 +310,7 @@ NTItemViewFormPresenter >> view [
 	"Answer a new view built from the fields."
 
 	^ (NTItemView named: nameInput text trimBoth)
-		  sections: sectionsList selectedItems;
+		  projects: projectsList selectedItems;
 		  tags: ((self wordsOf: tagsInput text) collect: [ :each | each copyWithout: $# ]);
 		  has: (self wordsOf: hasInput text);
 		  period: self period;
@@ -322,14 +322,14 @@ NTItemViewFormPresenter >> view [
 ]
 
 { #category : 'accessing' }
-NTItemViewFormPresenter >> viewSet: aViewSet sectionNames: names [
-	"The views a name must be unique in, and the sections to choose from."
+NTItemViewFormPresenter >> viewSet: aViewSet projectNames: names [
+	"The views a name must be unique in, and the projects to choose from."
 
-	| sections |
+	| projects |
 	viewSet := aViewSet.
-	sections := names asOrderedCollection.
-	self shownView sections ifNotNil: [ :selected | selected do: [ :each | sections addIfNotPresent: each ] ].
-	sectionsList items: sections asArray.
+	projects := names asOrderedCollection.
+	self shownView projects ifNotNil: [ :selected | selected do: [ :each | projects addIfNotPresent: each ] ].
+	projectsList items: projects asArray.
 	self updatePresenter
 ]
 

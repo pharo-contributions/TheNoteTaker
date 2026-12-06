@@ -4,7 +4,7 @@ I represent a task: a titled list of items, saved as one file.
 ```
 {
   ""title"" : ""Pharo 14 release"",
-  ""section"" : ""Pharo"",
+  ""project"" : ""Pharo"",
   ""status"" : ""open"",
   ...
 }
@@ -15,7 +15,7 @@ I represent a task: a titled list of items, saved as one file.
 
 ## Responsibility:
 
-- I know my title, my section, my status (`#open`, `#finished` or `#abandoned`), my dates and my ordered items.
+- I know my title, my project, my status (`#open`, `#finished` or `#abandoned`), my dates and my ordered items.
 - I apply the status rules: I am finished when I have items and all are done; I go back to open when an item is added or unticked; `#abandoned` is only set by hand and never changed by me.
 - I keep the metadata entries I do not understand, so they are written back unchanged.
 
@@ -30,7 +30,7 @@ I represent a task: a titled list of items, saved as one file.
 - `NTTask title: 'Pharo 14 release'`
 - `addItem:`, `addItemTitled:on:` (adds `@created`), `removeItem:`, `moveItem:to:`
 - `updateStatusOn: aDate` (also `updateStatus`), `abandon`, `reopen`
-- `isOpen`, `isFinished`, `isAbandoned`, `isClosed`, `sectionName` ('Unsorted' when no section)
+- `isOpen`, `isFinished`, `isAbandoned`, `isClosed`, `projectName` ('No project' when no project)
 - `doneCount`, `itemCount`
 
 ```
@@ -50,20 +50,26 @@ See `NTTask class >> #examplePharoRelease`.
 - `items`: an OrderedCollection of `NTTaskItem`.
 - `otherMetadata`: an OrderedDictionary of metadata entries I do not interpret.
 - `fileReference`: my file, set by the repository, nil for a task never saved.
+
+`textAfter` is the free text written after the last item; the free text above an item belongs to it (`NTTaskItem>>#textBefore`). Removing an item keeps its free text in place.
+
+`id` names the task list for links from notes. A new task list gets its title (made unique by its repository); a task list without one uses its title until it is saved, then keeps it (`fixId`) so that links stay valid when the title changes.
 "
 Class {
 	#name : 'NTTask',
 	#superclass : 'Object',
 	#instVars : [
 		'title',
-		'section',
 		'status',
 		'finishedDate',
 		'creationDate',
 		'lastModificationDate',
 		'items',
 		'otherMetadata',
-		'fileReference'
+		'fileReference',
+		'textAfter',
+		'project',
+		'id'
 	],
 	#category : 'TheNoteTaker-Tasks-Model',
 	#package : 'TheNoteTaker-Tasks',
@@ -71,8 +77,8 @@ Class {
 }
 
 { #category : 'accessing' }
-NTTask class >> closedSectionName [
-	"The special section that lists finished and abandoned tasks."
+NTTask class >> closedProjectName [
+	"The special project that lists finished and abandoned tasks."
 
 	^ 'Finished / Abandoned'
 ]
@@ -84,7 +90,7 @@ NTTask class >> exampleFinished [
 	| task day |
 	day := Date year: 2026 month: 10 day: 12.
 	task := self title: 'Move office'.
-	task section: 'Admin'.
+	task project: 'Admin'.
 	(task addItemTitled: 'Book movers' on: day) markDoneOn: day.
 	(task addItemTitled: 'Pack books' on: day) markDoneOn: day + 9 days.
 	task updateStatusOn: day + 9 days.
@@ -98,7 +104,7 @@ NTTask class >> examplePharoRelease [
 	| task day |
 	day := Date year: 2026 month: 11 day: 4.
 	task := self title: 'Pharo 14 release'.
-	task section: 'Pharo'.
+	task project: 'Pharo'.
 	task creationDate: day asDateAndTime.
 	(task addItemTitled: 'Freeze API' on: day) markDoneOn: day + 1 day.
 	(task addItemTitled: 'Write release notes' on: day)
@@ -125,9 +131,9 @@ NTTask class >> title: aString [
 ]
 
 { #category : 'accessing' }
-NTTask class >> unsortedSectionName [
+NTTask class >> unsortedProjectName [
 
-	^ 'Unsorted'
+	^ 'No project'
 ]
 
 { #category : 'status' }
@@ -216,6 +222,35 @@ NTTask >> finishedDate: aDateOrNil [
 	finishedDate := aDateOrNil ifNotNil: [ :date | date asDate ]
 ]
 
+{ #category : 'accessing' }
+NTTask >> fixId [
+	"Keep my current id even when my title changes later, so that links from notes stay valid"
+
+	id := self id
+]
+
+{ #category : 'testing' }
+NTTask >> hasOwnId [
+	"Answer whether my id was given, rather than taken from my title"
+
+	^ id isNotNil and: [ id isNotEmpty ]
+]
+
+{ #category : 'accessing' }
+NTTask >> id [
+	"Answer the identifier notes use to refer to me. It is given when I am created, my title by default; a task list without one uses its title"
+
+	^ (id isNil or: [ id isEmpty ])
+		  ifTrue: [ title ]
+		  ifFalse: [ id ]
+]
+
+{ #category : 'accessing' }
+NTTask >> id: aString [
+
+	id := aString
+]
+
 { #category : 'initialization' }
 NTTask >> initialize [
 
@@ -260,6 +295,15 @@ NTTask >> itemCount [
 NTTask >> items [
 
 	^ items
+]
+
+{ #category : 'private' }
+NTTask >> join: aText with: anotherText [
+	"Answer the lines of aText followed by those of anotherText"
+
+	anotherText ifEmpty: [ ^ aText ].
+	(aText isEmpty or: [ aText last = Character lf ]) ifTrue: [ ^ aText , anotherText ].
+	^ aText , String lf , anotherText
 ]
 
 { #category : 'accessing' }
@@ -312,10 +356,41 @@ NTTask >> printOn: aStream [
 		nextPut: $)
 ]
 
+{ #category : 'accessing' }
+NTTask >> project [
+
+	^ project
+]
+
+{ #category : 'accessing' }
+NTTask >> project: aStringOrNil [
+
+	project := aStringOrNil
+]
+
+{ #category : 'accessing' }
+NTTask >> projectName [
+	"Answer the project shown in the UI: tasks without a project go to 'No project'."
+
+	^ (project isNil or: [ project isEmpty ])
+		  ifTrue: [ self class unsortedProjectName ]
+		  ifFalse: [ project ]
+]
+
 { #category : 'items' }
 NTTask >> removeItem: anItem [
+	"Remove anItem; the free text above it stays in place, above the next item or at the end"
 
-	^ items remove: anItem
+	| index text |
+	index := items indexOf: anItem.
+	text := anItem textBefore.
+	items remove: anItem.
+	text ifNotEmpty: [
+			index <= items size
+				ifTrue: [ (items at: index) textBefore: (self join: text with: (items at: index) textBefore) ]
+				ifFalse: [ textAfter := self join: text with: self textAfter ] ].
+	anItem textBefore: ''.
+	^ anItem
 ]
 
 { #category : 'status' }
@@ -330,34 +405,23 @@ NTTask >> replaceContentsFrom: aTask [
 	"Take the contents of aTask (typically read back from the Text tab), keeping my identity and my file."
 
 	title := aTask title.
-	section := aTask section.
+	id := aTask id.
+	project := aTask project.
 	status := aTask status.
 	finishedDate := aTask finishedDate.
 	creationDate := aTask creationDate ifNil: [ creationDate ].
 	lastModificationDate := aTask lastModificationDate ifNil: [ lastModificationDate ].
 	items := aTask items copy.
+	textAfter := aTask textAfter.
 	otherMetadata := aTask otherMetadata copy
 ]
 
-{ #category : 'accessing' }
-NTTask >> section [
+{ #category : 'copying' }
+NTTask >> replaceItemsFrom: aTask [
+	"Take the items and free text of aTask (typically read back from the Text tab, which hides the metadata), keeping my metadata, my identity and my file"
 
-	^ section
-]
-
-{ #category : 'accessing' }
-NTTask >> section: aStringOrNil [
-
-	section := aStringOrNil
-]
-
-{ #category : 'accessing' }
-NTTask >> sectionName [
-	"Answer the section shown in the UI: tasks without a section go to 'Unsorted'."
-
-	^ (section isNil or: [ section isEmpty ])
-		  ifTrue: [ self class unsortedSectionName ]
-		  ifFalse: [ section ]
+	items := aTask items copy.
+	textAfter := aTask textAfter
 ]
 
 { #category : 'accessing' }
@@ -370,6 +434,19 @@ NTTask >> status [
 NTTask >> status: aSymbol [
 
 	status := aSymbol asSymbol
+]
+
+{ #category : 'accessing' }
+NTTask >> textAfter [
+	"Answer the free text written after the last item of the file, '' when there is none"
+
+	^ textAfter ifNil: [ '' ]
+]
+
+{ #category : 'accessing' }
+NTTask >> textAfter: aString [
+
+	textAfter := aString
 ]
 
 { #category : 'accessing' }

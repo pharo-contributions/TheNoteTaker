@@ -25,22 +25,22 @@ NTTaskUITestCase >> fileOf: aTask [
 ]
 
 { #category : 'helpers' }
-NTTaskUITestCase >> finishedTask: aTitle section: aSection [
+NTTaskUITestCase >> finishedTask: aTitle project: aProject [
 
 	| task |
-	task := self newTask: aTitle section: aSection items: #( 'done' ).
+	task := self newTask: aTitle project: aProject items: #( 'done' ).
 	task items first markDoneOn: (self nov: 5).
 	repository save: task at: (self timeOn: 5).
 	^ task
 ]
 
 { #category : 'helpers' }
-NTTaskUITestCase >> newTask: aTitle section: aSection items: titles [
+NTTaskUITestCase >> newTask: aTitle project: aProject items: titles [
 	"Create and save a task with open items of those titles."
 
 	| task |
 	task := repository newTaskTitled: aTitle at: (self timeOn: 4).
-	task section: aSection.
+	task project: aProject.
 	titles do: [ :each | task addItemTitled: each on: (self nov: 4) ].
 	repository save: task at: (self timeOn: 4).
 	^ task
@@ -56,13 +56,13 @@ NTTaskUITestCase >> setUp [
 ]
 
 { #category : 'helpers' }
-NTTaskUITestCase >> task: aTitle section: aSection lines: itemLines [
+NTTaskUITestCase >> task: aTitle project: aProject lines: itemLines [
 	"Create and save a task whose items are read from checkbox lines."
 
 	| task reader |
 	reader := NTTaskReader new.
 	task := repository newTaskTitled: aTitle at: (self timeOn: 4).
-	task section: aSection.
+	task project: aProject.
 	itemLines do: [ :each | task addItem: (reader readItemLine: each) ].
 	repository save: task at: (self timeOn: 4).
 	^ task

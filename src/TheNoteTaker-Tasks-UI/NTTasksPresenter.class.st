@@ -1,10 +1,10 @@
 "
-I am the tasks pane: the views and the tree of sections and tasks on the left; on the right, the editor of the selected task or the items of the selected view.
+I am the tasks pane: the views and the tree of projects and tasks on the left; on the right, the editor of the selected task or the items of the selected view.
 
 ```
 Views
   Today  1                 │
-Tasks                     │ Pharo 14 release   section: Pharo   open   [Abandon]
+Tasks                     │ Pharo 14 release   project: Pharo   open   [Abandon]
  ├─ Pharo                 │ [List | Text]
  │   ├─ Fix CI       0/4  │ ...
  │   └─ Release      2/3  │
@@ -16,11 +16,12 @@ Tasks                     │ Pharo 14 release   section: Pharo   open   [Abando
 
 ## Responsibility:
 
-- I show the open tasks grouped by section (alphabetically, then Unsorted), then the special Finished / Abandoned section.
+- I show the open tasks grouped by project (alphabetically, then Unsorted), then the special Finished / Abandoned project.
 - I create, delete and reload tasks through my toolbar.
 - I show the selected task in an `NTTaskEditorPresenter` and refresh the tree when the editor saves a task.
 - I list the views with the number of items they select today, show the selected view in an `NTItemViewPresenter`, and create, edit and delete views with an `NTItemViewFormPresenter` (views.md is saved at once).
 - Selecting a task unselects the view and the other way round; double-clicking an item of a view selects its task.
+- Before another task or a view is selected, the pending Text edit of the editor is applied (`applyPendingText`); when its text cannot be read, the edited task is selected again and the editor shows the error.
 
 ## Collaborators: 
 
@@ -39,9 +40,15 @@ See `NTTasksPresenter class >> #exampleInMemory`.
 
 ## Internal Representation
 
-- `toolbar`: an `SpToolbarPresenter`; `taskTree`: an `SpTreePresenter` whose roots are section names (Strings) and whose children are `NTTask`s; `editor`: an `NTTaskEditorPresenter`.
+- `toolbar`: an `SpToolbarPresenter`; `taskTree`: an `SpTreePresenter` whose roots are project names (Strings) and whose children are `NTTask`s; `editor`: an `NTTaskEditorPresenter`.
 - `viewsLabel`, `viewsList`: the views of the repository; `viewPresenter`: an `NTItemViewPresenter`.
 - `detailLayout`: the box on the right, holding `editor` or `viewPresenter`.
+
+## Toolbar, menu and search
+
+- The toolbar starts with Notes, which runs the block given by `whenNotesRequestedDo:` (the note taker shows its notes).
+- The context menu of the task lists (`taskListActions`): New task list empties the editor (`startNewTask`), and Save creates the list from what was typed; Abandon or Reopen the selected list (`toggleAbandonSelectedTask`).
+- The search bar under the tree keeps the task lists whose name, project, id or text includes the searched text, ignoring case (`matchesSearch:`).
 "
 Class {
 	#name : 'NTTasksPresenter',
@@ -53,7 +60,10 @@ Class {
 		'taskTree',
 		'editor',
 		'viewPresenter',
-		'detailLayout'
+		'detailLayout',
+		'isApplyingText',
+		'searchInput',
+		'notesBlock'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -69,12 +79,30 @@ NTTasksPresenter class >> exampleInMemory [
 	^ self newApplication: application model: application repository
 ]
 
+{ #category : 'actions' }
+NTTasksPresenter >> applyPendingText [
+	"Apply the pending edit of the Text tab of the editor. Answer false when its text cannot be read: the editor then shows the error.
+	When the edit is saved, the tree and the views are refreshed afterwards, keeping the selection then made"
+
+	| result |
+	isApplyingText := true.
+	result := [ editor applyPendingText ] ensure: [ isApplyingText := false ].
+	result = #saved ifTrue: [
+			self application defer: [
+					self refreshKeeping: self selectedTask.
+					self refreshViews ] ].
+	^ result ~= #invalid
+]
+
 { #category : 'tree' }
 NTTasksPresenter >> childrenOf: aNode [
 
+	| tasks |
 	aNode isString ifFalse: [ ^ #(  ) ].
-	aNode = NTTask closedSectionName ifTrue: [ ^ self model closedTasks ].
-	^ self model openTasksInSection: aNode
+	tasks := aNode = NTTask closedProjectName
+		         ifTrue: [ self model closedTasks ]
+		         ifFalse: [ self model openTasksInProject: aNode ].
+	^ tasks select: [ :each | self matchesSearch: each ]
 ]
 
 { #category : 'initialization' }
@@ -82,13 +110,16 @@ NTTasksPresenter >> connectPresenters [
 
 	taskTree whenSelectionChangedDo: [ :selection | self taskSelected: (self taskIn: selection selectedItem) ].
 	viewsList whenSelectionChangedDo: [ :selection | self viewSelected: selection selectedItem ].
-	editor whenTaskSavedDo: [ :task |
-			self refreshKeeping: task.
-			self refreshViews ].
+	editor whenTaskSavedDo: [ :task | "while a pending Text edit is applied, the selection is changing: the tree is refreshed afterwards"
+			isApplyingText == true ifFalse: [
+					self refreshKeeping: task.
+					self refreshViews ] ].
 	viewPresenter whenTaskRequestedDo: [ :task | self selectTask: task ].
 	viewPresenter whenItemsChangedDo: [
+			editor refreshText.
 			self refreshKeeping: nil.
-			self refreshViews ]
+			self refreshViews ].
+	searchInput whenTextChangedDo: [ self refreshKeeping: self selectedTask ]
 ]
 
 { #category : 'layout' }
@@ -102,8 +133,9 @@ NTTasksPresenter >> defaultLayout [
 						    spacing: 4;
 						    add: viewsLabel expand: false;
 						    add: viewsList height: 140;
-						    add: 'Tasks' expand: false;
+						    add: 'Task lists' expand: false;
 						    add: taskTree;
+						    add: searchInput expand: false;
 						    yourself);
 				   add: detailLayout;
 				   yourself);
@@ -175,9 +207,21 @@ NTTasksPresenter >> initializePresenters [
 	taskTree := self newTree
 		            children: [ :node | self childrenOf: node ];
 		            display: [ :node | self displayStringOf: node ];
+		            actions: self taskListActions;
 		            yourself.
+	searchInput := self newSearchInput
+		               placeholder: 'Search the task lists';
+		               yourself.
 	editor := self instantiate: NTTaskEditorPresenter.
+	"the first model: of a presenter without model does not update it: give it one, so that each task selected is shown"
+	editor model: nil.
 	viewPresenter := self instantiate: NTItemViewPresenter.
+	"Tab goes through the views, the task lists, then the editor (title, project, text)"
+	self focusOrder
+		add: viewsList;
+		add: taskTree;
+		add: searchInput;
+		add: editor.
 	detailLayout := SpBoxLayout newTopToBottom
 		                add: editor;
 		                yourself
@@ -190,6 +234,21 @@ NTTasksPresenter >> initializeWindow: aWindowPresenter [
 	aWindowPresenter
 		title: 'Tasks';
 		initialExtent: 1000 @ 600
+]
+
+{ #category : 'tree' }
+NTTasksPresenter >> matchesSearch: aTask [
+	"Answer whether aTask has the searched text in its name, project, id or text, ignoring case"
+
+	| searched |
+	searched := self searchedText.
+	searched ifEmpty: [ ^ true ].
+	^ {
+		  aTask title.
+		  aTask project.
+		  aTask id.
+		  (NTTaskWriter writeItemsOf: aTask) } anySatisfy: [ :each |
+		  each isNotNil and: [ each includesSubstring: searched caseSensitive: false ] ]
 ]
 
 { #category : 'initialization' }
@@ -214,8 +273,8 @@ NTTasksPresenter >> newTaskTitled: aString [
 NTTasksPresenter >> newTasksToolbar [
 
 	^ self newToolbar
-		  add: (self toolbarButton: 'New task' icon: #add action: [ self requestNewTask ]);
-		  add: (self toolbarButton: 'Delete' icon: #remove action: [ self requestDeleteSelectedTask ]);
+		  add: (self toolbarButton: 'Notes' icon: #page action: [ notesBlock ifNotNil: [ notesBlock value ] ]);
+		  add: (self toolbarButton: 'Delete task list' icon: #remove action: [ self requestDeleteSelectedTask ]);
 		  add: (self toolbarButton: 'Reload' icon: #refresh action: [ self reload ]);
 		  add: (self toolbarButton: 'New view' icon: #add action: [ self requestNewView ]);
 		  add: (self toolbarButton: 'Edit view' icon: #edit action: [ self requestEditSelectedView ]);
@@ -225,7 +284,7 @@ NTTasksPresenter >> newTasksToolbar [
 
 { #category : 'tree' }
 NTTasksPresenter >> refreshKeeping: aTask [
-	"Rebuild the tree, for instance after a task moved to another section, and select aTask again."
+	"Rebuild the tree, for instance after a task moved to another project, and select aTask again."
 
 	taskTree roots: self roots.
 	taskTree expandAll.
@@ -261,8 +320,8 @@ NTTasksPresenter >> requestDeleteSelectedTask [
 
 	self selectedTask ifNil: [ ^ self ] ifNotNil: [ :task |
 			(self application newConfirm
-				 title: 'Delete task';
-				 label: ('Delete the task {1} and its file?' format: { task title printString });
+				 title: 'Delete task list';
+				 message: ('Delete the task list {1} and its file?' format: { task title printString });
 				 openModal) ifTrue: [ self deleteSelectedTask ] ]
 ]
 
@@ -282,15 +341,6 @@ NTTasksPresenter >> requestEditSelectedView [
 	self selectedView ifNotNil: [ :view | (self viewFormOn: view) openDialog ]
 ]
 
-{ #category : 'actions' }
-NTTasksPresenter >> requestNewTask [
-
-	(self application newRequest
-		 title: 'New task';
-		 message: 'Title of the new task';
-		 openModal) ifNotNil: [ :title | self newTaskTitled: title ]
-]
-
 { #category : 'views' }
 NTTasksPresenter >> requestNewView [
 
@@ -299,25 +349,50 @@ NTTasksPresenter >> requestNewView [
 
 { #category : 'tree' }
 NTTasksPresenter >> roots [
-	"Answer the section names of the open tasks, then the special section when some tasks are closed."
+	"Answer the project names of the open tasks, then the special project when some tasks are closed; while searching, only those with a matching task list"
 
-	| repository |
+	| repository roots |
 	repository := self model ifNil: [ ^ #(  ) ].
-	^ repository closedTasks
-		  ifEmpty: [ repository sectionNames ]
-		  ifNotEmpty: [ repository sectionNames copyWith: NTTask closedSectionName ]
+	roots := repository closedTasks
+		         ifEmpty: [ repository projectNames ]
+		         ifNotEmpty: [ repository projectNames copyWith: NTTask closedProjectName ].
+	self searchedText ifEmpty: [ ^ roots ].
+	^ roots select: [ :each | (self childrenOf: each) isNotEmpty ]
+]
+
+{ #category : 'accessing' }
+NTTasksPresenter >> searchInput [
+
+	^ searchInput
+]
+
+{ #category : 'tree' }
+NTTasksPresenter >> searchedText [
+
+	^ searchInput ifNil: [ '' ] ifNotNil: [ searchInput text asString trimBoth ]
+]
+
+{ #category : 'private' }
+NTTasksPresenter >> selectAgainEditedTask [
+	"The Text edit of the task shown cannot be read: select that task again and keep its editor on the right.
+	The tree and the list ignore selection changes made while they announce one, so this is deferred"
+
+	self application defer: [
+			viewsList unselectAll.
+			editor model ifNotNil: [ :task | self selectTask: task ].
+			self showDetail: editor ]
 ]
 
 { #category : 'actions' }
 NTTasksPresenter >> selectTask: aTask [
-	"Select aTask in the tree, under its section or under the special section when it is closed. selectPath: is used because selectPathByItems: waits until the tree is displayed."
+	"Select aTask in the tree, under its project or under the special project when it is closed. selectPath: is used because selectPathByItems: waits until the tree is displayed."
 
-	| section path |
-	section := aTask isClosed
-		           ifTrue: [ NTTask closedSectionName ]
-		           ifFalse: [ aTask sectionName ].
+	| project path |
+	project := aTask isClosed
+		           ifTrue: [ NTTask closedProjectName ]
+		           ifFalse: [ aTask projectName ].
 	path := taskTree pathIndexOf: {
-			        section.
+			        project.
 			        aTask }.
 	(path includes: 0) ifTrue: [ ^ self ].
 	taskTree expandPath: path allButLast.
@@ -328,6 +403,18 @@ NTTasksPresenter >> selectTask: aTask [
 NTTasksPresenter >> selectView: aView [
 
 	viewsList selectItem: aView
+]
+
+{ #category : 'accessing' }
+NTTasksPresenter >> selectedProject [
+	"Answer the project of the task list selected, or the project selected, or nil (no project, or the closed task lists)"
+
+	| node |
+	node := taskTree selectedItem ifNil: [ ^ nil ].
+	node isString ifFalse: [ ^ node project ].
+	^ (node = NTTask unsortedProjectName or: [ node = NTTask closedProjectName ])
+		  ifTrue: [ nil ]
+		  ifFalse: [ node ]
 ]
 
 { #category : 'actions' }
@@ -351,6 +438,20 @@ NTTasksPresenter >> showDetail: aPresenter [
 		add: aPresenter
 ]
 
+{ #category : 'actions' }
+NTTasksPresenter >> startNewTask [
+	"Empty the editor for a new task list, created when it is saved, in the project of the task list or project selected; the edit of the task list shown is applied first"
+
+	| project |
+	project := self selectedProject.
+	self applyPendingText ifFalse: [ ^ self ].
+	taskTree unselectAll.
+	editor model: nil.
+	editor projectInput text: (project ifNil: [ '' ]).
+	self showDetail: editor.
+	editor titleInput takeKeyboardFocus
+]
+
 { #category : 'tree' }
 NTTasksPresenter >> taskIn: aNode [
 
@@ -359,11 +460,38 @@ NTTasksPresenter >> taskIn: aNode [
 		  ifFalse: [ aNode ]
 ]
 
-{ #category : 'views' }
-NTTasksPresenter >> taskSelected: aTaskOrNil [
-	"Selecting a section shows no task but keeps a selected view on the right."
+{ #category : 'initialization' }
+NTTasksPresenter >> taskListActions [
+	"The context menu of the task lists: create one, abandon or reopen the selected one"
 
-	editor model: aTaskOrNil.
+	^ SpActionGroup new
+		  add: (SpAction new
+				   name: 'New task list';
+				   description: 'Empty the editor: type a name, a project and the text, then Save';
+				   action: [ self startNewTask ];
+				   yourself);
+		  add: (SpAction new
+				   name: 'Abandon';
+				   action: [ self toggleAbandonSelectedTask ];
+				   actionVisible: [ self selectedTask isNotNil and: [ self selectedTask isOpen ] ];
+				   yourself);
+		  add: (SpAction new
+				   name: 'Reopen';
+				   action: [ self toggleAbandonSelectedTask ];
+				   actionVisible: [ self selectedTask isNotNil and: [ self selectedTask isAbandoned ] ];
+				   yourself);
+		  yourself
+]
+
+{ #category : 'actions' }
+NTTasksPresenter >> taskSelected: aTaskOrNil [
+	"Selecting a project shows no task but keeps a selected view on the right.
+	The pending Text edit of the task shown is applied first; when its text cannot be read, that task is selected again.
+	The focus stays in the tree, to move through it with the arrow keys: only New task list moves it to the name"
+
+	aTaskOrNil == editor model ifFalse: [
+			self applyPendingText ifFalse: [ ^ self selectAgainEditedTask ].
+			editor model: aTaskOrNil ].
 	aTaskOrNil ifNil: [ ^ self ].
 	viewsList unselectAll.
 	self showDetail: editor
@@ -373,6 +501,15 @@ NTTasksPresenter >> taskSelected: aTaskOrNil [
 NTTasksPresenter >> taskTree [
 
 	^ taskTree
+]
+
+{ #category : 'actions' }
+NTTasksPresenter >> toggleAbandonSelectedTask [
+	"Abandon the selected task list, or reopen it when it was abandoned"
+
+	self selectedTask ifNil: [ ^ self ].
+	editor model == self selectedTask ifFalse: [ editor model: self selectedTask ].
+	editor toggleAbandon
 ]
 
 { #category : 'initialization' }
@@ -408,7 +545,7 @@ NTTasksPresenter >> viewFormOn: aViewOrNil [
 	"Answer the form that creates a view (nil) or edits aViewOrNil; once accepted, the views are saved."
 
 	^ (NTItemViewFormPresenter newApplication: self application model: aViewOrNil)
-		  viewSet: self model views sectionNames: self model sectionNames;
+		  viewSet: self model views projectNames: self model projectNames;
 		  whenAcceptedDo: [ :view | self viewAccepted: view ];
 		  yourself
 ]
@@ -422,6 +559,7 @@ NTTasksPresenter >> viewPresenter [
 { #category : 'views' }
 NTTasksPresenter >> viewSelected: aViewOrNil [
 
+	aViewOrNil ifNotNil: [ self applyPendingText ifFalse: [ ^ self selectAgainEditedTask ] ].
 	viewPresenter model: aViewOrNil.
 	aViewOrNil ifNil: [ ^ self ].
 	viewPresenter refresh.
@@ -445,4 +583,11 @@ NTTasksPresenter >> viewsList [
 NTTasksPresenter >> viewsTitle [
 
 	^ self model viewsError ifNil: [ 'Views' ] ifNotNil: [ :error | 'Views (views.md not read: {1})' format: { error messageText } ]
+]
+
+{ #category : 'events' }
+NTTasksPresenter >> whenNotesRequestedDo: aBlock [
+	"aBlock is run by the Notes button, to go back to the notes"
+
+	notesBlock := aBlock
 ]

@@ -20,7 +20,7 @@ NTTaskWriterTest >> canonicalFile [
 
 	^ self text: '{
   "title" : "Pharo 14 release",
-  "section" : "Pharo",
+  "project" : "Pharo",
   "status" : "open",
   "creationDate" : "2026-11-04T10:00:00+01:00",
   "lastModificationDate" : "2026-11-09T18:20:00+01:00",
@@ -51,7 +51,7 @@ NTTaskWriterTest >> testRoundTripAbandonedTask [
 
 	self assertRoundTrip: (self text: '{
   "title" : "Old grant idea",
-  "section" : "Research",
+  "project" : "Research",
   "status" : "abandoned"
 }
 
@@ -70,7 +70,7 @@ NTTaskWriterTest >> testRoundTripFinishedTask [
 
 	self assertRoundTrip: (self text: '{
   "title" : "Move office",
-  "section" : "Admin",
+  "project" : "Admin",
   "status" : "finished",
   "finishedDate" : "2026-10-21"
 }
@@ -86,14 +86,14 @@ NTTaskWriterTest >> testRoundTripOfWrittenTask [
 
 	| task copy |
 	task := NTTask title: 'Pharo 14 release'.
-	task section: 'Pharo'.
+	task project: 'Pharo'.
 	((task addItemTitled: 'Freeze API' on: (self nov: 1))
 		 markDoneOn: (self nov: 2);
 		 yourself) addTag: 'release'.
 	(task addItemTitled: 'Sign-off' on: (self nov: 1)) waitingOthers: 'Marcus'.
 	copy := NTTaskReader read: (NTTaskWriter write: task).
 	self assert: copy title equals: 'Pharo 14 release'.
-	self assert: copy section equals: 'Pharo'.
+	self assert: copy project equals: 'Pharo'.
 	self assert: copy items size equals: 2.
 	self assert: copy items first doneDate equals: (self nov: 2).
 	self assert: (copy items first hasTag: 'release').
@@ -173,12 +173,12 @@ NTTaskWriterTest >> testWriteMetadataKeyOrder [
 	task := NTTask title: 'Move office'.
 	task otherMetadata at: 'owner' put: 'Stef'.
 	task creationDate: (DateAndTime fromString: '2026-10-01T09:00:00+02:00').
-	task section: 'Admin'.
+	task project: 'Admin'.
 	task status: #finished.
 	task finishedDate: (Date year: 2026 month: 10 day: 21).
 	self assert: (NTTaskWriter write: task) equals: (self text: '{
   "title" : "Move office",
-  "section" : "Admin",
+  "project" : "Admin",
   "status" : "finished",
   "finishedDate" : "2026-10-21",
   "creationDate" : "2026-10-01T09:00:00+02:00",
