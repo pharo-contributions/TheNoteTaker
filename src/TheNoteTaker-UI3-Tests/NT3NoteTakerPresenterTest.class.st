@@ -247,6 +247,15 @@ NT3NoteTakerPresenterTest >> testEnterWithAnExactTitleSelectsTheNote [
 	self assert: application container notes size equals: 3
 ]
 
+{ #category : 'tests - tasks' }
+NT3NoteTakerPresenterTest >> testFolderButtonFollowsThePane [
+
+	self assert: presenter folderButton help equals: 'Open the notes folder in the file browser'.
+	self useDemoTasks.
+	presenter switchPane.
+	self assert: presenter folderButton help equals: 'Open the tasks folder in the file browser'
+]
+
 { #category : 'tests' }
 NT3NoteTakerPresenterTest >> testHiddenNoteComesBackWhenTheSearchIsCleared [
 
@@ -311,6 +320,17 @@ NT3NoteTakerPresenterTest >> testSearchHighlightsInTheEditor [
 	self assert: presenter editor matchRanges size equals: 2
 ]
 
+{ #category : 'tests - tasks' }
+NT3NoteTakerPresenterTest >> testSearchIsDisabledWithTheTasks [
+
+	self useDemoTasks.
+	presenter switchPane.
+	self deny: presenter searchInput isEnabled.
+
+	presenter switchPane.
+	self assert: presenter searchInput isEnabled
+]
+
 { #category : 'tests' }
 NT3NoteTakerPresenterTest >> testSearchWordsAreCombined [
 
@@ -333,6 +353,50 @@ NT3NoteTakerPresenterTest >> testSelectingAnotherNoteSavesTheEditedOne [
 	self selectNote: specNote.
 	self deny: (application isUnsaved: groceries).
 	self assert: groceries fileReferenceContents equals: 'Groceries and more'
+]
+
+{ #category : 'tests - tasks' }
+NT3NoteTakerPresenterTest >> testShowsTheNotesFirst [
+
+	self deny: presenter isShowingTasks.
+	self assert: presenter tasksPane isNil.
+	self assert: presenter switchButton help equals: 'Show the tasks'
+]
+
+{ #category : 'tests - tasks' }
+NT3NoteTakerPresenterTest >> testSwitchShowsTheTasks [
+
+	self useDemoTasks.
+	presenter switchPane.
+
+	self assert: presenter isShowingTasks.
+	self assert: presenter tasksPane model identicalTo: application tasksRepository.
+	self assert: presenter switchButton help equals: 'Show the notes'
+]
+
+{ #category : 'tests - tasks' }
+NT3NoteTakerPresenterTest >> testSwitchToTasksSavesTheEditedNotes [
+
+	self useDemoTasks.
+	self selectNote: old.
+	presenter editor textEditor text: 'Old spec notes, revised'.
+	self assert: (application isUnsaved: old).
+
+	presenter switchPane.
+
+	self deny: (application isUnsaved: old)
+]
+
+{ #category : 'tests - tasks' }
+NT3NoteTakerPresenterTest >> testSwitchTwiceShowsTheNotesAgain [
+
+	self useDemoTasks.
+	presenter
+		switchPane;
+		switchPane.
+
+	self deny: presenter isShowingTasks.
+	self assert: presenter switchButton help equals: 'Show the tasks'
 ]
 
 { #category : 'tests - tags' }
@@ -367,4 +431,24 @@ NT3NoteTakerPresenterTest >> testTagsActionIsDisabledWithoutSelectedNote [
 	self deny: presenter tagsAction isEnabled.
 	self selectNote: groceries.
 	self assert: presenter tagsAction isEnabled
+]
+
+{ #category : 'tests - tasks' }
+NT3NoteTakerPresenterTest >> testTasksPaneIsKeptBetweenSwitches [
+
+	| pane |
+	self useDemoTasks.
+	presenter switchPane.
+	pane := presenter tasksPane.
+	presenter
+		switchPane;
+		switchPane.
+
+	self assert: presenter tasksPane identicalTo: pane
+]
+
+{ #category : 'tests - tasks' }
+NT3NoteTakerPresenterTest >> useDemoTasks [
+
+	application tasksRepository: NTTasksApplication demoRepository
 ]

@@ -26,8 +26,8 @@ BaselineOfTheNoteTaker >> baseline: spec [
 			spec
 				package: 'TheNoteTaker' with: [ spec requires: #( Microdown ) ];
 				package: 'TheNoteTaker-Tests' with: [ spec requires: #( TheNoteTaker ) ];
-				package: 'TheNoteTaker-UI3' with: [ spec requires: #( TheNoteTaker ) ];
-				package: 'TheNoteTaker-UI3-Tests' with: [ spec requires: #( 'TheNoteTaker-UI3' ) ];
+				package: 'TheNoteTaker-UI3' with: [ spec requires: #( TheNoteTaker 'TheNoteTaker-Tasks-UI' ) ];
+				package: 'TheNoteTaker-UI3-Tests' with: [ spec requires: #( 'TheNoteTaker-UI3' 'TheNoteTaker-Tasks-UI' ) ];
 				package: 'TheNoteTaker-Tasks';
 				package: 'TheNoteTaker-Tasks-Tests' with: [ spec requires: #( 'TheNoteTaker-Tasks' ) ];
 				package: 'TheNoteTaker-Tasks-UI' with: [ spec requires: #( 'TheNoteTaker-Tasks' ) ];

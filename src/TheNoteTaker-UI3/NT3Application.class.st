@@ -14,6 +14,7 @@ I am the application of the new TheNoteTaker UI (UI3): I open the note taker win
 - `NTContainer` and `NTNote`: the notes; a note writes its own file and keeps its previous versions (`NTNote>>#save`, explained in the comment of `NTNote`).
 - `NTLog`: the log of the saves and checks.
 - `NT3Timer`: runs the autosave after a pause.
+- `NTTaskRepository`: the tasks shown in the tasks pane of the window (`tasksRepository`, on `NTTasksApplication tasksFolder` by default). I answer `today` as the task presenters ask their application.
 - `NTSettings`: my settings (`NTSettings new` by default, `settings:` to share the persisted `NTSettings default`). The mode of the list is stored by its `NT3ListMode>>#settingName`.
 - `NT3NoteTakerPresenter`, `NT3NoteListPresenter`, `NT3NoteEditorPresenter`: the presenters I open and serve.
 
@@ -57,7 +58,8 @@ Class {
 		'noteSavedBlocks',
 		'settings',
 		'notesFolderChangedBlocks',
-		'log'
+		'log',
+		'tasksRepository'
 	],
 	#category : 'TheNoteTaker-UI3',
 	#package : 'TheNoteTaker-UI3'
@@ -347,6 +349,13 @@ NT3Application >> openNotesFolderInOSFileBrowser [
 	self notesFolder asFileReference ensureCreateDirectory openInOSFileBrowser
 ]
 
+{ #category : 'actions' }
+NT3Application >> openTasksFolderInOSFileBrowser [
+	"Open the folder of the tasks in the file browser of the operating system, creating the folder when missing"
+
+	self tasksRepository folder ensureCreateDirectory openInOSFileBrowser
+]
+
 { #category : 'notes' }
 NT3Application >> removeTagNamed: aTagName [
 	"Remove the tag named aTagName from every note having it, and save these notes"
@@ -477,6 +486,26 @@ NT3Application >> tagNotes: aCollectionOfNotes adding: addedTagNames removing: r
 				note tags detect: [ :tag | tag tagName = each ] ifFound: [ :tag | container removeTag: tag fromNote: note ] ].
 			unsavedNotes add: note.
 			self saveNote: note ]
+]
+
+{ #category : 'tasks' }
+NT3Application >> tasksRepository [
+	"Answer the repository of the tasks shown in the tasks pane: the tasks folder of the todo part (`NTTasksApplication tasksFolder`), unless another one was given"
+
+	^ tasksRepository ifNil: [ tasksRepository := NTTaskRepository on: NTTasksApplication tasksFolder asFileReference ]
+]
+
+{ #category : 'tasks' }
+NT3Application >> tasksRepository: aTaskRepository [
+
+	tasksRepository := aTaskRepository
+]
+
+{ #category : 'tasks' }
+NT3Application >> today [
+	"Answer the day the task views are computed for, as the task presenters ask their application"
+
+	^ Date today
 ]
 
 { #category : 'events' }
