@@ -113,6 +113,23 @@ NTTasksPresenterTest >> testEditorSaveRefreshesTreeAndKeepsSelection [
 ]
 
 { #category : 'tests' }
+NTTasksPresenterTest >> testInvalidTextEditKeepsTheTask [
+
+	| presenter release paper |
+	release := self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes' ).
+	paper := self task: 'Paper' section: 'Research' lines: #( '- [ ] draft' ).
+	presenter := self presenter.
+	presenter selectTask: release.
+	presenter editor textPresenter text: 'not an item'.
+
+	presenter selectTask: paper.
+
+	self assert: presenter editor model identicalTo: release.
+	self assert: presenter editor textPresenter text asString equals: 'not an item'.
+	self assert: release items size equals: 1
+]
+
+{ #category : 'tests' }
 NTTasksPresenterTest >> testNewTaskTitled [
 
 	| presenter task |
@@ -271,6 +288,25 @@ NTTasksPresenterTest >> testSelectViewShowsIt [
 	presenter selectView: today.
 	self assert: presenter detailPresenter equals: presenter viewPresenter.
 	self assert: presenter viewPresenter model equals: today
+]
+
+{ #category : 'tests' }
+NTTasksPresenterTest >> testSelectingAnotherTaskAppliesTheTextEdit [
+
+	| presenter release paper |
+	release := self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes' ).
+	paper := self task: 'Paper' section: 'Research' lines: #( '- [ ] draft' ).
+	presenter := self presenter.
+	presenter selectTask: release.
+	presenter editor textPresenter text: '- [ ] notes
+- [ ] slides
+'.
+
+	presenter selectTask: paper.
+
+	self assert: presenter editor model identicalTo: paper.
+	self assert: (release items collect: [ :each | each title ]) asArray equals: #( 'notes' 'slides' ).
+	self assert: (release fileReference contents includesSubstring: '- [ ] slides')
 ]
 
 { #category : 'tests - views' }

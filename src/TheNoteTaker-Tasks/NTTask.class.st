@@ -339,6 +339,13 @@ NTTask >> replaceContentsFrom: aTask [
 	otherMetadata := aTask otherMetadata copy
 ]
 
+{ #category : 'copying' }
+NTTask >> replaceItemsFrom: aTask [
+	"Take the items of aTask (typically read back from the Text tab, which hides the metadata), keeping my metadata, my identity and my file"
+
+	items := aTask items copy
+]
+
 { #category : 'accessing' }
 NTTask >> section [
 

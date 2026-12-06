@@ -62,6 +62,12 @@ NTTaskWriter class >> write: aTask [
 ]
 
 { #category : 'writing' }
+NTTaskWriter class >> writeItemsOf: aTask [
+
+	^ self new writeItemsOf: aTask
+]
+
+{ #category : 'writing' }
 NTTaskWriter >> itemLine: anItem [
 	"Answer the checkbox line of anItem, without its description."
 
@@ -120,6 +126,15 @@ NTTaskWriter >> writeItem: anItem [
 				nextPutAll: '  ';
 				nextPutAll: each.
 			self newLine ]
+]
+
+{ #category : 'writing' }
+NTTaskWriter >> writeItemsOf: aTask [
+	"Answer the item lines of the file of aTask, with their descriptions, without the metadata block: what the Text tab shows"
+
+	stream := WriteStream on: String new.
+	aTask items do: [ :each | self writeItem: each ].
+	^ stream contents
 ]
 
 { #category : 'private' }

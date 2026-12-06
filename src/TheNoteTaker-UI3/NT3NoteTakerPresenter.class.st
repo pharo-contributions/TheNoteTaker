@@ -359,9 +359,10 @@ NT3NoteTakerPresenter >> searchText: aString [
 
 { #category : 'actions' }
 NT3NoteTakerPresenter >> showNotes [
-	"Show the notes list and editor"
+	"Show the notes list and editor, once the pending Text edit of the tasks pane is applied; when its text cannot be read, stay on the tasks, which show the error"
 
 	self isShowingTasks ifFalse: [ ^ self ].
+	tasksPane applyPendingText ifFalse: [ ^ self ].
 	self showPane: notesPane
 ]
 
@@ -457,6 +458,8 @@ NT3NoteTakerPresenter >> updateSearch [
 
 { #category : 'events' }
 NT3NoteTakerPresenter >> windowClosed [
+	"Save the edited notes, and the pending Text edit of the tasks pane when its text can be read"
 
-	self application saveAll
+	self application saveAll.
+	tasksPane ifNotNil: [ tasksPane applyPendingText ]
 ]

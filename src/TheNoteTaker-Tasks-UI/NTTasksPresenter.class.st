@@ -21,6 +21,7 @@ Tasks                     │ Pharo 14 release   section: Pharo   open   [Abando
 - I show the selected task in an `NTTaskEditorPresenter` and refresh the tree when the editor saves a task.
 - I list the views with the number of items they select today, show the selected view in an `NTItemViewPresenter`, and create, edit and delete views with an `NTItemViewFormPresenter` (views.md is saved at once).
 - Selecting a task unselects the view and the other way round; double-clicking an item of a view selects its task.
+- Before another task or a view is selected, the pending Text edit of the editor is applied (`applyPendingText`); when its text cannot be read, the edited task is selected again and the editor shows the error.
 
 ## Collaborators: 
 
@@ -53,7 +54,8 @@ Class {
 		'taskTree',
 		'editor',
 		'viewPresenter',
-		'detailLayout'
+		'detailLayout',
+		'isApplyingText'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -69,6 +71,21 @@ NTTasksPresenter class >> exampleInMemory [
 	^ self newApplication: application model: application repository
 ]
 
+{ #category : 'actions' }
+NTTasksPresenter >> applyPendingText [
+	"Apply the pending edit of the Text tab of the editor. Answer false when its text cannot be read: the editor then shows the error.
+	When the edit is saved, the tree and the views are refreshed afterwards, keeping the selection then made"
+
+	| result |
+	isApplyingText := true.
+	result := [ editor applyPendingText ] ensure: [ isApplyingText := false ].
+	result = #saved ifTrue: [
+			self application defer: [
+					self refreshKeeping: self selectedTask.
+					self refreshViews ] ].
+	^ result ~= #invalid
+]
+
 { #category : 'tree' }
 NTTasksPresenter >> childrenOf: aNode [
 
@@ -82,11 +99,13 @@ NTTasksPresenter >> connectPresenters [
 
 	taskTree whenSelectionChangedDo: [ :selection | self taskSelected: (self taskIn: selection selectedItem) ].
 	viewsList whenSelectionChangedDo: [ :selection | self viewSelected: selection selectedItem ].
-	editor whenTaskSavedDo: [ :task |
-			self refreshKeeping: task.
-			self refreshViews ].
+	editor whenTaskSavedDo: [ :task | "while a pending Text edit is applied, the selection is changing: the tree is refreshed afterwards"
+			isApplyingText == true ifFalse: [
+					self refreshKeeping: task.
+					self refreshViews ] ].
 	viewPresenter whenTaskRequestedDo: [ :task | self selectTask: task ].
 	viewPresenter whenItemsChangedDo: [
+			editor refreshText.
 			self refreshKeeping: nil.
 			self refreshViews ]
 ]
@@ -177,6 +196,8 @@ NTTasksPresenter >> initializePresenters [
 		            display: [ :node | self displayStringOf: node ];
 		            yourself.
 	editor := self instantiate: NTTaskEditorPresenter.
+	"the first model: of a presenter without model does not update it: give it one, so that each task selected is shown"
+	editor model: nil.
 	viewPresenter := self instantiate: NTItemViewPresenter.
 	detailLayout := SpBoxLayout newTopToBottom
 		                add: editor;
@@ -308,6 +329,17 @@ NTTasksPresenter >> roots [
 		  ifNotEmpty: [ repository sectionNames copyWith: NTTask closedSectionName ]
 ]
 
+{ #category : 'private' }
+NTTasksPresenter >> selectAgainEditedTask [
+	"The Text edit of the task shown cannot be read: select that task again and keep its editor on the right.
+	The tree and the list ignore selection changes made while they announce one, so this is deferred"
+
+	self application defer: [
+			viewsList unselectAll.
+			editor model ifNotNil: [ :task | self selectTask: task ].
+			self showDetail: editor ]
+]
+
 { #category : 'actions' }
 NTTasksPresenter >> selectTask: aTask [
 	"Select aTask in the tree, under its section or under the special section when it is closed. selectPath: is used because selectPathByItems: waits until the tree is displayed."
@@ -361,9 +393,12 @@ NTTasksPresenter >> taskIn: aNode [
 
 { #category : 'views' }
 NTTasksPresenter >> taskSelected: aTaskOrNil [
-	"Selecting a section shows no task but keeps a selected view on the right."
+	"Selecting a section shows no task but keeps a selected view on the right.
+	The pending Text edit of the task shown is applied first; when its text cannot be read, that task is selected again"
 
-	editor model: aTaskOrNil.
+	aTaskOrNil == editor model ifFalse: [
+			self applyPendingText ifFalse: [ ^ self selectAgainEditedTask ].
+			editor model: aTaskOrNil ].
 	aTaskOrNil ifNil: [ ^ self ].
 	viewsList unselectAll.
 	self showDetail: editor
@@ -422,6 +457,7 @@ NTTasksPresenter >> viewPresenter [
 { #category : 'views' }
 NTTasksPresenter >> viewSelected: aViewOrNil [
 
+	aViewOrNil ifNotNil: [ self applyPendingText ifFalse: [ ^ self selectAgainEditedTask ] ].
 	viewPresenter model: aViewOrNil.
 	aViewOrNil ifNil: [ ^ self ].
 	viewPresenter refresh.

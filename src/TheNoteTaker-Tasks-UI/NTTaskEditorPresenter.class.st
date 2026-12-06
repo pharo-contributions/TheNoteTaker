@@ -1,10 +1,12 @@
 "
-I edit one task: its title, its section, its status, and its items in two tabs, List and Text.
+I edit one task: its title, its section, its status, and its items in two tabs, List and Text. A task opens on the Text tab.
 
 ## Responsibility:
 
 - I show the title and the section (applied when Enter is pressed), the status, and a button to abandon or reopen the task.
-- My List tab edits the items; my Text tab shows the raw file. Leaving the Text tab reads the text back; when a line cannot be read I stay on the Text tab, select the line and say why.
+- My List tab edits the items; my Text tab, selected when a task is shown, shows the item lines of the file without its metadata block (the title and section have their own fields). The text read back only replaces the items: the metadata of the task is kept.
+- A Text edit is read back and saved when the Text tab is left, on Cmd+S, or when my owner calls `applyPendingText` before it shows another task. When a line cannot be read I stay on the Text tab, select the line and say why.
+- When the task changes elsewhere (the List tab, a view), the Text tab shows it again, unless it holds an edit.
 - I save the task to the repository after every change and tell my owner, so it can refresh.
 
 ## Collaborators: 
@@ -19,7 +21,8 @@ I edit one task: its title, its section, its status, and its items in two tabs, 
 - `NTTaskEditorPresenter newApplication: anApplication model: aTask`, then `repository:`
 - `whenTaskSavedDo: aBlock`
 - `applyTitle`, `applySection`, `toggleAbandon`, `showListPage`, `showTextPage`, `saveTask`
-- `isOnListPage`, `isEditingText` (a Text edit is pending)
+- `isOnListPage`, `isEditingText` (the Text tab is shown or could not be left), `hasPendingText` (its text was edited)
+- `applyPendingText` answers #saved, #unchanged or #invalid; `refreshText`
 
 See `NTTaskEditorPresenter class >> #exampleInMemory`.
 
@@ -28,6 +31,7 @@ See `NTTaskEditorPresenter class >> #exampleInMemory`.
 - `notebook`: an `SpNotebookPresenter` with the List page (`itemsPresenter`) and the Text page (`textPresenter`).
 - `errorLabel`: shows why the text could not be read.
 - `savedBlock`: evaluated with the task after each save.
+- `shownText`: the text the Text tab showed last; the tab holds an edit when its text differs.
 
 ### Implementation Points
 
@@ -50,7 +54,8 @@ Class {
 		'errorLabel',
 		'savedBlock',
 		'isShowingText',
-		'isSwitchingPage'
+		'isSwitchingPage',
+		'shownText'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -71,6 +76,16 @@ NTTaskEditorPresenter class >> exampleInMemory [
 NTTaskEditorPresenter >> abandonButton [
 
 	^ abandonButton
+]
+
+{ #category : 'actions' }
+NTTaskEditorPresenter >> applyPendingText [
+	"Read back the text of the Text tab when it was edited, and save the task.
+	Answer #saved, #unchanged when there was nothing to apply, or #invalid when the text cannot be read: the error is then shown and the edit stays pending"
+
+	self hasPendingText ifFalse: [ ^ #unchanged ].
+	self readTextIfInvalid: [ ^ #invalid ].
+	^ #saved
 ]
 
 { #category : 'actions' }
@@ -101,7 +116,11 @@ NTTaskEditorPresenter >> connectPresenters [
 	titleInput whenSubmitDo: [ :text | self applyTitle ].
 	sectionInput whenSubmitDo: [ :text | self applySection ].
 	itemsPresenter whenItemsChangedDo: [ self saveTask ].
-	notebook whenSelectedPageChangedDo: [ :page | self pageChangedTo: page ]
+	notebook whenSelectedPageChangedDo: [ :page | self pageChangedTo: page ].
+	textPresenter addShortcutWith: [ :action |
+			action
+				shortcutKey: $s actionModifier;
+				action: [ self applyPendingText ] ]
 ]
 
 { #category : 'layout' }
@@ -127,13 +146,20 @@ NTTaskEditorPresenter >> enterTextPage [
 
 	isShowingText := true.
 	errorLabel label: ''.
-	textPresenter text: (self model ifNil: [ '' ] ifNotNil: [ :task | NTTaskWriter write: task ])
+	self showModelText
 ]
 
 { #category : 'accessing' }
 NTTaskEditorPresenter >> errorLabel [
 
 	^ errorLabel
+]
+
+{ #category : 'testing' }
+NTTaskEditorPresenter >> hasPendingText [
+	"Answer whether the text of the Text tab was edited since it was shown"
+
+	^ isShowingText and: [ self model isNotNil and: [ textPresenter text asString ~= shownText ] ]
 ]
 
 { #category : 'initialization' }
@@ -198,18 +224,8 @@ NTTaskEditorPresenter >> itemsPresenter [
 { #category : 'private - pages' }
 NTTaskEditorPresenter >> leaveTextPage [
 
-	| parsed |
-	self model ifNil: [ ^ isShowingText := false ].
-	parsed := [ NTTaskReader read: textPresenter text asString ]
-		          on: NTTaskParseError
-		          do: [ :error |
-				          self showError: error.
-				          ^ self ].
-	isShowingText := false.
-	errorLabel label: ''.
-	self model replaceContentsFrom: parsed.
-	self updatePresenter.
-	self saveTask
+	(self readTextIfInvalid: [ ^ self ]) ifNil: [ ^ isShowingText := false ].
+	isShowingText := false
 ]
 
 { #category : 'initialization' }
@@ -233,6 +249,34 @@ NTTaskEditorPresenter >> pageChangedTo: aPage [
 	isShowingText ifTrue: [ self leaveTextPage ]
 ]
 
+{ #category : 'private - pages' }
+NTTaskEditorPresenter >> readTextIfInvalid: aBlock [
+	"Read the items of the Text tab into the model and save it; answer the model, or nil when there is none.
+	When the text cannot be read, show the error and answer the value of aBlock"
+
+	| text parsed |
+	self model ifNil: [ ^ nil ].
+	text := textPresenter text asString.
+	parsed := [ NTTaskReader read: text ]
+		          on: NTTaskParseError
+		          do: [ :error |
+				          self showError: error.
+				          ^ aBlock value ].
+	shownText := text.
+	errorLabel label: ''.
+	self model replaceItemsFrom: parsed.
+	self updateFields.
+	self saveTask.
+	^ self model
+]
+
+{ #category : 'updating' }
+NTTaskEditorPresenter >> refreshText [
+	"Show the model again on the Text tab after it changed elsewhere (the List tab, a view), unless the tab holds an edit"
+
+	self hasPendingText ifFalse: [ self showModelText ]
+]
+
 { #category : 'accessing' }
 NTTaskEditorPresenter >> repository [
 
@@ -247,11 +291,12 @@ NTTaskEditorPresenter >> repository: aTaskRepository [
 
 { #category : 'actions' }
 NTTaskEditorPresenter >> saveTask [
-	"Write the task to its file, show its new status and tell my owner."
+	"Write the task to its file, show its new status and tell my owner. The Text tab then shows the task as saved, unless it holds an edit"
 
 	self model ifNil: [ ^ self ].
 	repository ifNotNil: [ repository save: self model ].
 	self updateStatus.
+	self refreshText.
 	savedBlock value: self model
 ]
 
@@ -275,6 +320,14 @@ NTTaskEditorPresenter >> showError: aParseError [
 NTTaskEditorPresenter >> showListPage [
 
 	notebook selectPage: listPage
+]
+
+{ #category : 'private - pages' }
+NTTaskEditorPresenter >> showModelText [
+	"Show the items of the model on the Text tab, as written in its file. The metadata block is hidden: the title and section have their own fields"
+
+	shownText := self model ifNil: [ '' ] ifNotNil: [ :task | NTTaskWriter writeItemsOf: task ].
+	textPresenter text: shownText
 ]
 
 { #category : 'actions' }
@@ -321,8 +374,8 @@ NTTaskEditorPresenter >> toggleAbandon [
 ]
 
 { #category : 'updating' }
-NTTaskEditorPresenter >> updatePresenter [
-	"Show the model; a pending Text edit of the previous task is dropped."
+NTTaskEditorPresenter >> updateFields [
+	"Show the title, section, items and status of the model"
 
 	| task |
 	task := self model.
@@ -332,8 +385,16 @@ NTTaskEditorPresenter >> updatePresenter [
 	sectionInput enabled: task isNotNil.
 	itemsPresenter model: task.
 	errorLabel label: ''.
-	self switchToPage: listPage.
 	self updateStatus
+]
+
+{ #category : 'updating' }
+NTTaskEditorPresenter >> updatePresenter [
+	"Show the model on the Text tab, the default one. Pending Text edits are applied by my owner before it changes my model: see applyPendingText"
+
+	self updateFields.
+	self switchToPage: textPage.
+	self showModelText
 ]
 
 { #category : 'initialization' }
