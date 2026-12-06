@@ -47,6 +47,17 @@ NTContainerTest >> reloadedTagNamesOf: aNote [
 	^ (container notes detect: [ :each | each fileName = aNote fileName ]) tags collect: [ :each | each tagName ] as: Set
 ]
 
+{ #category : 'tests - safety' }
+NTContainerTest >> savedNote: aString named: aFileName [
+	"Answer a note with contents aString saved in the file aFileName of the memory file system"
+
+	^ (NTNote content: aString)
+		  folderReference: memoryFS;
+		  fileName: aFileName;
+		  save;
+		  yourself
+]
+
 { #category : 'helpers' }
 NTContainerTest >> savedNoteTagged: aCollectionOfNames [
 
@@ -136,6 +147,23 @@ NTContainerTest >> testAddingNotesWithSameName [
 
 	"Two notes should be added"
 	self assert: notes size equals: 2
+]
+
+{ #category : 'tests - safety' }
+NTContainerTest >> testGiveNewIdsToCopies [
+
+	| original copies |
+	original := self savedNote: 'first' named: 'note.md'.
+	original contents: 'second'.
+	original save.
+	original fileReference copyTo: memoryFS / 'copy.md'.
+	noteTakerContainer importFolder: memoryFS.
+
+	copies := noteTakerContainer giveNewIdsToCopies.
+
+	self assert: (copies collect: [ :each | each fileName ]) asArray equals: #( 'copy.md' ).
+	self assert: (noteTakerContainer notes detect: [ :each | each fileName = 'note.md' ]) id equals: original id.
+	self deny: copies first id equals: original id
 ]
 
 { #category : 'tests - tags' }
@@ -279,6 +307,46 @@ NTContainerTest >> testImportFolderWithFileWithoutAvailableExtensions [
 	self assert: noteTakerContainer notesCount equals: 0
 ]
 
+{ #category : 'tests - safety' }
+NTContainerTest >> testImportSkipsTheHistory [
+
+	| note |
+	note := self savedNote: 'first' named: 'note.md'.
+	note contents: 'second'.
+	note save.
+
+	noteTakerContainer importFolder: memoryFS.
+
+	self assert: (noteTakerContainer notes collect: [ :each | each contents ]) asArray equals: #( 'second' )
+]
+
+{ #category : 'tests - safety' }
+NTContainerTest >> testLoadAcceptsAFileWithoutFingerprint [
+
+	| loaded |
+	memoryFS / 'note.md' writeStreamDo: [ :stream | stream nextPutAll: 'no metadata' ].
+
+	loaded := noteTakerContainer addNoteFromFileReference: memoryFS / 'note.md'.
+
+	self assert: loaded storedContentsHash isNil.
+	self deny: loaded hasChangedOutside
+]
+
+{ #category : 'tests - safety' }
+NTContainerTest >> testLoadDetectsAFileChangedOutside [
+
+	| loaded |
+	self savedNote: 'Ceci est un test' named: 'note.md'.
+	memoryFS / 'note.md' writeStreamDo: [ :stream |
+			stream
+				setToEnd;
+				nextPutAll: ' changed by another editor' ].
+
+	loaded := noteTakerContainer addNoteFromFileReference: memoryFS / 'note.md'.
+
+	self assert: loaded hasChangedOutside
+]
+
 { #category : 'tests - note' }
 NTContainerTest >> testLoadNoteWithAllMetadata [
 
@@ -404,6 +472,19 @@ NTContainerTest >> testLoadNoteWithoutMetadata [
 	self assert: note modificationDate equals: noteFile modificationTime asDateAndTime
 ]
 
+{ #category : 'tests - safety' }
+NTContainerTest >> testLoadReadsTheIdAndFingerprint [
+
+	| saved loaded |
+	saved := self savedNote: 'Ceci est un test' named: 'note.md'.
+
+	loaded := noteTakerContainer addNoteFromFileReference: memoryFS / 'note.md'.
+
+	self assert: loaded id equals: saved id.
+	self assert: loaded storedContentsHash equals: saved contentsHash.
+	self deny: loaded hasChangedOutside
+]
+
 { #category : 'tests - tag persistence' }
 NTContainerTest >> testLoadingIgnoresEmptyTagNames [
 
@@ -458,6 +539,48 @@ NTContainerTest >> testNotesContentMatching [
 		equals: 1
 ]
 
+{ #category : 'tests - safety' }
+NTContainerTest >> testNotesWithSameContents [
+
+	| groups |
+	self savedNote: 'same' named: 'a.md'.
+	self savedNote: 'same' named: 'b.md'.
+	self savedNote: 'other' named: 'c.md'.
+	noteTakerContainer importFolder: memoryFS.
+
+	groups := noteTakerContainer notesWithSameContents.
+
+	self assert: groups size equals: 1.
+	self assert: (groups first collect: [ :each | each fileName ]) asSet equals: #( 'a.md' 'b.md' ) asSet
+]
+
+{ #category : 'tests - safety' }
+NTContainerTest >> testRecoverAnInterruptedSaveAfterTheArchive [
+
+	| note recovered |
+	note := self savedNote: 'first' named: 'note.md'.
+	note fileReference copyTo: note temporaryFileReference.
+	note fileReference moveTo: note historyFolder ensureCreateDirectory / 'version.1.md'.
+
+	recovered := noteTakerContainer recoverInterruptedSavesIn: memoryFS.
+
+	self assert: recovered asArray equals: { note fileReference }.
+	self assert: note fileReference exists.
+	self deny: note temporaryFileReference exists
+]
+
+{ #category : 'tests - safety' }
+NTContainerTest >> testRecoverDeletesAnIncompleteTemporaryFile [
+
+	| note |
+	note := self savedNote: 'first' named: 'note.md'.
+	note temporaryFileReference writeStreamDo: [ :stream | stream nextPutAll: 'half writ' ].
+
+	self assertEmpty: (noteTakerContainer recoverInterruptedSavesIn: memoryFS).
+	self deny: note temporaryFileReference exists.
+	self assert: note fileReferenceContents equals: 'first'
+]
+
 { #category : 'tests - note' }
 NTContainerTest >> testRemoveNotes [
 
@@ -507,26 +630,15 @@ NTContainerTest >> testRemovedTagsAreNotLoadedBack [
 { #category : 'tests - note' }
 NTContainerTest >> testSaveNoteLoadedWithoutMetadata [
 
-	| modificationDate metadata finalContents noteFile note |
+	| noteFile note |
 	noteFile := memoryFS / '2024-06-12_newNote.md'.
-	noteFile writeStreamDo: [ :stream |
-		stream nextPutAll: 'This is just a new note' ].
+	noteFile writeStreamDo: [ :stream | stream nextPutAll: 'This is just a new note' ].
 
 	note := noteTakerContainer addNoteFromFileReference: noteFile.
-
-	modificationDate := note modificationDate.
 	note folderReference: memoryFS.
 	note save.
 
-	self denyEmpty: note fileReference contents.
-
-	metadata := NTNoteTest new
-		            generateMetaDataWithCreationDate: note creationDate
-		            modificationDate: note modificationDate.
-	finalContents := metadata , String crlf , String crlf
-	                 , 'This is just a new note'.
-
-	self assert: note fileReference contents equals: finalContents
+	NTNoteTest new assertFileOf: note hasContents: 'This is just a new note'
 ]
 
 { #category : 'tests - tag persistence' }

@@ -51,7 +51,8 @@ Class {
 		'autosaveTimer',
 		'noteSavedBlocks',
 		'settings',
-		'notesFolderChangedBlocks'
+		'notesFolderChangedBlocks',
+		'log'
 	],
 	#category : 'TheNoteTaker-UI3',
 	#package : 'TheNoteTaker-UI3'
@@ -185,6 +186,20 @@ NT3Application >> autosaveTimer: aTimer [
 	autosaveTimer := aTimer
 ]
 
+{ #category : 'notes' }
+NT3Application >> checkNotes [
+	"Log the notes whose contents do not match their fingerprint, give new identifiers to copied notes and log the notes with the same contents"
+
+	container notes do: [ :each |
+			each hasChangedOutside ifTrue: [
+					self log write: each fileName , ' was changed outside the note taker or damaged: its contents do not match the fingerprint '
+						, each storedContentsHash , ' saved with them' ] ].
+	container giveNewIdsToCopies do: [ :each |
+		self log write: each fileName , ' has the id of another note, as a copied file: it gets a new id' ].
+	container notesWithSameContents do: [ :each |
+		self log write: 'same contents in ' , ((each collect: [ :note | note fileName ]) joinUsing: ', ') ]
+]
+
 { #category : 'accessing' }
 NT3Application >> container [
 
@@ -206,6 +221,7 @@ NT3Application >> followNotesFolder: aFolder [
 	folder = self notesFolder ifTrue: [ ^ self ].
 	self saveAll.
 	notesFolder := folder.
+	log := nil.
 	container := NTContainer new.
 	self loadNotes.
 	notesFolderChangedBlocks do: [ :each | each value ]
@@ -249,9 +265,20 @@ NT3Application >> listMode: aListMode [
 
 { #category : 'notes' }
 NT3Application >> loadNotes [
-	"Add the notes of the notes folder to the container, creating the folder when missing"
+	"Add the notes of the notes folder to the container, creating the folder when missing.
+	First finish the saves that were interrupted; then log the notes changed outside the note taker, the copied notes and the notes with the same contents"
 
-	container importFolder: self notesFolder
+	(container recoverInterruptedSavesIn: self notesFolder asFileReference) do: [ :each |
+		self log write: 'recovered ' , each basename , ' from an interrupted save' ].
+	container importFolder: self notesFolder.
+	self checkNotes
+]
+
+{ #category : 'accessing' }
+NT3Application >> log [
+	"Answer the log of the saves and checks of the notes, kept in the history folder of the notes folder"
+
+	^ log ifNil: [ log := NTLog newWithFolder: (self notesFolder asFileReference / NTNote historyFolderName) ensureCreateDirectory ]
 ]
 
 { #category : 'notes' }
@@ -328,12 +355,43 @@ NT3Application >> saveAll [
 	autosaveTimer stop
 ]
 
+{ #category : 'private - saving' }
+NT3Application >> saveLogLineFor: aNote previousHash: aHashOrNil previousSize: aSizeOrNil previousVersion: aFileOrNil [
+	"Answer the log line of a save of aNote: the change of its fingerprint and size, and where its previous version is kept"
+
+	^ String streamContents: [ :stream |
+			  stream
+				  nextPutAll: 'saved ';
+				  nextPutAll: aNote fileName;
+				  nextPutAll: ': fingerprint ';
+				  nextPutAll: (aHashOrNil ifNil: [ 'none' ]);
+				  nextPutAll: ' -> ';
+				  nextPutAll: aNote contentsHash;
+				  nextPutAll: ', size ';
+				  print: aSizeOrNil;
+				  nextPutAll: ' -> ';
+				  print: aNote fileReference size;
+				  nextPutAll: ' bytes'.
+			  aFileOrNil ifNotNil: [
+					  stream
+						  nextPutAll: ', previous version in ';
+						  nextPutAll: (aFileOrNil relativeTo: aNote folderReference) pathString ] ]
+]
+
 { #category : 'saving' }
 NT3Application >> saveNote: aNote [
-	"Write aNote to its file when it has unsaved edits, and tell the listeners"
+	"Write aNote to its file when it has unsaved edits, log the save and tell the listeners"
 
+	| previousHash previousSize previousVersion |
 	(self isUnsaved: aNote) ifFalse: [ ^ self ].
-	aNote save.
+	previousHash := aNote storedContentsHash.
+	previousSize := aNote exists ifTrue: [ aNote fileReference size ].
+	previousVersion := aNote save.
+	self log write: (self
+			 saveLogLineFor: aNote
+			 previousHash: previousHash
+			 previousSize: previousSize
+			 previousVersion: previousVersion).
 	unsavedNotes remove: aNote.
 	unsavedNotes ifEmpty: [ autosaveTimer stop ].
 	noteSavedBlocks do: [ :each | each value: aNote ]
