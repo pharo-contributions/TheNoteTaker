@@ -153,17 +153,17 @@ NTItemViewSetTest >> testWriteAllFieldsInTableOrder [
 	set := NTItemViewSet new.
 	set add: ((NTItemView named: 'Pharo "hot"')
 			 sortBy: 'prio';
-			 groupBy: 'section';
+			 groupBy: 'project';
 			 done: true;
 			 has: #( 'prio(high)' );
 			 includeNoDue: true;
 			 period: 'next 3 days';
 			 tags: #( 'work' 'urgent' );
-			 sections: #( 'Pharo' );
+			 projects: #( 'Pharo' );
 			 yourself).
 	self assert: set text equals: (self text: '{
   "views" : [
-    { "name" : "Pharo \"hot\"", "sections" : [ "Pharo" ], "tags" : [ "work", "urgent" ], "period" : "next 3 days", "includeNoDue" : true, "has" : [ "prio(high)" ], "done" : true, "groupBy" : "section", "sortBy" : "prio" }
+    { "name" : "Pharo \"hot\"", "projects" : [ "Pharo" ], "tags" : [ "work", "urgent" ], "period" : "next 3 days", "includeNoDue" : true, "has" : [ "prio(high)" ], "done" : true, "groupBy" : "project", "sortBy" : "prio" }
   ]
 }
 ')

@@ -1,10 +1,10 @@
 "
-I am the tasks pane: the views and the tree of sections and tasks on the left; on the right, the editor of the selected task or the items of the selected view.
+I am the tasks pane: the views and the tree of projects and tasks on the left; on the right, the editor of the selected task or the items of the selected view.
 
 ```
 Views
   Today  1                 │
-Tasks                     │ Pharo 14 release   section: Pharo   open   [Abandon]
+Tasks                     │ Pharo 14 release   project: Pharo   open   [Abandon]
  ├─ Pharo                 │ [List | Text]
  │   ├─ Fix CI       0/4  │ ...
  │   └─ Release      2/3  │
@@ -16,7 +16,7 @@ Tasks                     │ Pharo 14 release   section: Pharo   open   [Abando
 
 ## Responsibility:
 
-- I show the open tasks grouped by section (alphabetically, then Unsorted), then the special Finished / Abandoned section.
+- I show the open tasks grouped by project (alphabetically, then Unsorted), then the special Finished / Abandoned project.
 - I create, delete and reload tasks through my toolbar.
 - I show the selected task in an `NTTaskEditorPresenter` and refresh the tree when the editor saves a task.
 - I list the views with the number of items they select today, show the selected view in an `NTItemViewPresenter`, and create, edit and delete views with an `NTItemViewFormPresenter` (views.md is saved at once).
@@ -40,7 +40,7 @@ See `NTTasksPresenter class >> #exampleInMemory`.
 
 ## Internal Representation
 
-- `toolbar`: an `SpToolbarPresenter`; `taskTree`: an `SpTreePresenter` whose roots are section names (Strings) and whose children are `NTTask`s; `editor`: an `NTTaskEditorPresenter`.
+- `toolbar`: an `SpToolbarPresenter`; `taskTree`: an `SpTreePresenter` whose roots are project names (Strings) and whose children are `NTTask`s; `editor`: an `NTTaskEditorPresenter`.
 - `viewsLabel`, `viewsList`: the views of the repository; `viewPresenter`: an `NTItemViewPresenter`.
 - `detailLayout`: the box on the right, holding `editor` or `viewPresenter`.
 "
@@ -90,8 +90,8 @@ NTTasksPresenter >> applyPendingText [
 NTTasksPresenter >> childrenOf: aNode [
 
 	aNode isString ifFalse: [ ^ #(  ) ].
-	aNode = NTTask closedSectionName ifTrue: [ ^ self model closedTasks ].
-	^ self model openTasksInSection: aNode
+	aNode = NTTask closedProjectName ifTrue: [ ^ self model closedTasks ].
+	^ self model openTasksInProject: aNode
 ]
 
 { #category : 'initialization' }
@@ -246,7 +246,7 @@ NTTasksPresenter >> newTasksToolbar [
 
 { #category : 'tree' }
 NTTasksPresenter >> refreshKeeping: aTask [
-	"Rebuild the tree, for instance after a task moved to another section, and select aTask again."
+	"Rebuild the tree, for instance after a task moved to another project, and select aTask again."
 
 	taskTree roots: self roots.
 	taskTree expandAll.
@@ -320,13 +320,13 @@ NTTasksPresenter >> requestNewView [
 
 { #category : 'tree' }
 NTTasksPresenter >> roots [
-	"Answer the section names of the open tasks, then the special section when some tasks are closed."
+	"Answer the project names of the open tasks, then the special project when some tasks are closed."
 
 	| repository |
 	repository := self model ifNil: [ ^ #(  ) ].
 	^ repository closedTasks
-		  ifEmpty: [ repository sectionNames ]
-		  ifNotEmpty: [ repository sectionNames copyWith: NTTask closedSectionName ]
+		  ifEmpty: [ repository projectNames ]
+		  ifNotEmpty: [ repository projectNames copyWith: NTTask closedProjectName ]
 ]
 
 { #category : 'private' }
@@ -342,14 +342,14 @@ NTTasksPresenter >> selectAgainEditedTask [
 
 { #category : 'actions' }
 NTTasksPresenter >> selectTask: aTask [
-	"Select aTask in the tree, under its section or under the special section when it is closed. selectPath: is used because selectPathByItems: waits until the tree is displayed."
+	"Select aTask in the tree, under its project or under the special project when it is closed. selectPath: is used because selectPathByItems: waits until the tree is displayed."
 
-	| section path |
-	section := aTask isClosed
-		           ifTrue: [ NTTask closedSectionName ]
-		           ifFalse: [ aTask sectionName ].
+	| project path |
+	project := aTask isClosed
+		           ifTrue: [ NTTask closedProjectName ]
+		           ifFalse: [ aTask projectName ].
 	path := taskTree pathIndexOf: {
-			        section.
+			        project.
 			        aTask }.
 	(path includes: 0) ifTrue: [ ^ self ].
 	taskTree expandPath: path allButLast.
@@ -393,7 +393,7 @@ NTTasksPresenter >> taskIn: aNode [
 
 { #category : 'views' }
 NTTasksPresenter >> taskSelected: aTaskOrNil [
-	"Selecting a section shows no task but keeps a selected view on the right.
+	"Selecting a project shows no task but keeps a selected view on the right.
 	The pending Text edit of the task shown is applied first; when its text cannot be read, that task is selected again"
 
 	aTaskOrNil == editor model ifFalse: [
@@ -443,7 +443,7 @@ NTTasksPresenter >> viewFormOn: aViewOrNil [
 	"Answer the form that creates a view (nil) or edits aViewOrNil; once accepted, the views are saved."
 
 	^ (NTItemViewFormPresenter newApplication: self application model: aViewOrNil)
-		  viewSet: self model views sectionNames: self model sectionNames;
+		  viewSet: self model views projectNames: self model projectNames;
 		  whenAcceptedDo: [ :view | self viewAccepted: view ];
 		  yourself
 ]

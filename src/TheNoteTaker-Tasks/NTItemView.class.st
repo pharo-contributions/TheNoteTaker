@@ -3,7 +3,7 @@ I am a view: a named configuration that selects items across tasks, such as Toda
 
 ## Responsibility:
 
-- I know which tasks to look at (`sections`), which items to keep (`period`, `includeNoDue`, `tags`, `has`, `done`) and how to show them (`groupBy`, `sortBy`).
+- I know which tasks to look at (`projects`), which items to keep (`period`, `includeNoDue`, `tags`, `has`, `done`) and how to show them (`groupBy`, `sortBy`).
 - I select the items of the open tasks of a repository on a given day, hiding items whose `@start` is later.
 - I group and sort the selected items.
 
@@ -15,7 +15,7 @@ I am a view: a named configuration that selects items across tasks, such as Toda
 
 ## Public API and Key Messages
 
-- `NTItemView named: 'This week'` then `period: 'week'`, `sections:`, `tags:`, `has:`, `includeNoDue:`, `done:`, `groupBy:`, `sortBy:`
+- `NTItemView named: 'This week'` then `period: 'week'`, `projects:`, `tags:`, `has:`, `includeNoDue:`, `done:`, `groupBy:`, `sortBy:`
 - `entriesIn: aRepository on: aDate` answers the sorted entries.
 - `groupsIn: aRepository on: aDate` answers group name -> entries (one group named nil without `groupBy`).
 - `NTItemView isValidPeriod: 'next 3 days'`
@@ -33,9 +33,9 @@ See `NTItemView class >> #exampleMonthlyReview`.
 ## Internal Representation
 
 - `period`: nil (no date condition), 'today', 'week' (Monday to Sunday), 'month', 'next N days' or 'overdue'. The date of an item is its `@due`, or its `@start` when it has no `@due`; overdue only looks at `@due`.
-- `sections`, `tags`, `has`: Arrays of Strings; `has` entries are key names (`waitingOthers`) or key(value) (`prio(high)`).
+- `projects`, `tags`, `has`: Arrays of Strings; `has` entries are key names (`waitingOthers`) or key(value) (`prio(high)`).
 - `includeNoDue`, `done`: Booleans.
-- `groupBy`: nil, 'task', 'section' or 'waitingOthers'; `sortBy`: nil (file order), 'due', 'prio' or 'created'.
+- `groupBy`: nil, 'task', 'project' or 'waitingOthers'; `sortBy`: nil (file order), 'due', 'prio' or 'created'.
 "
 Class {
 	#name : 'NTItemView',
@@ -44,12 +44,12 @@ Class {
 		'name',
 		'period',
 		'includeNoDue',
-		'sections',
 		'tags',
 		'has',
 		'done',
 		'groupBy',
-		'sortBy'
+		'sortBy',
+		'projects'
 	],
 	#category : 'TheNoteTaker-Tasks-Views',
 	#package : 'TheNoteTaker-Tasks',
@@ -78,7 +78,7 @@ NTItemView class >> fixedPeriods [
 { #category : 'accessing' }
 NTItemView class >> groupings [
 
-	^ #( 'task' 'section' 'waitingOthers' )
+	^ #( 'task' 'project' 'waitingOthers' )
 ]
 
 { #category : 'testing' }
@@ -108,7 +108,7 @@ NTItemView >> copyFieldsFrom: aView [
 	"Take all the fields of aView, its name included, keeping my identity (and my place in my view set)."
 
 	name := aView name.
-	sections := aView sections.
+	projects := aView projects.
 	tags := aView tags.
 	period := aView period.
 	includeNoDue := aView includeNoDue.
@@ -156,7 +156,7 @@ NTItemView >> groupBy: aStringOrNil [
 NTItemView >> groupNameOf: anEntry [
 
 	groupBy = 'task' ifTrue: [ ^ anEntry task title ].
-	groupBy = 'section' ifTrue: [ ^ anEntry task sectionName ].
+	groupBy = 'project' ifTrue: [ ^ anEntry task projectName ].
 	groupBy = 'waitingOthers' ifTrue: [ ^ self waitingGroupNameOf: anEntry item ].
 	^ nil
 ]
@@ -205,7 +205,7 @@ NTItemView >> includesItem: anItem on: aDate [
 { #category : 'selecting' }
 NTItemView >> includesTask: aTask [
 
-	^ sections isNil or: [ sections includes: aTask sectionName ]
+	^ projects isNil or: [ projects includes: aTask projectName ]
 ]
 
 { #category : 'initialization' }
@@ -300,17 +300,17 @@ NTItemView >> printOn: aStream [
 ]
 
 { #category : 'accessing' }
-NTItemView >> sections [
-	"Answer the section names to look at, or nil for all sections."
+NTItemView >> projects [
+	"Answer the project names to look at, or nil for all projects."
 
-	^ sections
+	^ projects
 ]
 
 { #category : 'accessing' }
-NTItemView >> sections: aCollectionOrNil [
-	"An empty collection means all sections, as nil."
+NTItemView >> projects: aCollectionOrNil [
+	"An empty collection means all projects, as nil."
 
-	sections := (aCollectionOrNil isNil or: [ aCollectionOrNil isEmpty ])
+	projects := (aCollectionOrNil isNil or: [ aCollectionOrNil isEmpty ])
 		            ifTrue: [ nil ]
 		            ifFalse: [ aCollectionOrNil asArray ]
 ]

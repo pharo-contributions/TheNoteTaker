@@ -20,13 +20,13 @@ NTItemViewTest >> setUp [
 ]
 
 { #category : 'helpers' }
-NTItemViewTest >> task: aTitle section: aSection lines: itemLines [
+NTItemViewTest >> task: aTitle project: aProject lines: itemLines [
 	"Create and save a task whose items are read from checkbox lines."
 
 	| task reader |
 	reader := NTTaskReader new.
 	task := repository newTaskTitled: aTitle at: (self timeOn: 4).
-	task section: aSection.
+	task project: aProject.
 	itemLines do: [ :each | task addItem: (reader readItemLine: each) ].
 	repository save: task at: (self timeOn: 4).
 	^ task
@@ -36,10 +36,10 @@ NTItemViewTest >> task: aTitle section: aSection lines: itemLines [
 NTItemViewTest >> testClosedTasksAreExcluded [
 
 	| abandoned |
-	self task: 'Finished' section: 'Pharo' lines: #( '- [x] f1 @done(2026-11-02)' ).
-	abandoned := self task: 'Abandoned' section: 'Pharo' lines: #( '- [ ] g1' ).
+	self task: 'Finished' project: 'Pharo' lines: #( '- [x] f1 @done(2026-11-02)' ).
+	abandoned := self task: 'Abandoned' project: 'Pharo' lines: #( '- [ ] g1' ).
 	abandoned abandon.
-	self task: 'Open' section: 'Pharo' lines: #( '- [ ] o1' ).
+	self task: 'Open' project: 'Pharo' lines: #( '- [ ] o1' ).
 	self
 		assert: (self titlesIn: (self view
 					  done: true;
@@ -52,7 +52,7 @@ NTItemViewTest >> testCopyFieldsFrom [
 
 	| view other |
 	other := (NTItemView named: 'Other')
-		         sections: #( 'Pharo' );
+		         projects: #( 'Pharo' );
 		         tags: #( 'work' );
 		         period: 'week';
 		         includeNoDue: true;
@@ -75,7 +75,7 @@ NTItemViewTest >> testCopyFieldsFrom [
 { #category : 'tests - selecting' }
 NTItemViewTest >> testDoneAlsoListsDoneItems [
 
-	self task: 'A' section: 'Pharo' lines: #( '- [ ] a1' '- [x] a2 @done(2026-11-02)' ).
+	self task: 'A' project: 'Pharo' lines: #( '- [ ] a1' '- [x] a2 @done(2026-11-02)' ).
 	self
 		assert: (self titlesIn: (self view
 					  done: true;
@@ -87,7 +87,7 @@ NTItemViewTest >> testDoneAlsoListsDoneItems [
 NTItemViewTest >> testEntryKnowsItsTask [
 
 	| task entries |
-	task := self task: 'A' section: nil lines: #( '- [ ] a1' ).
+	task := self task: 'A' project: nil lines: #( '- [ ] a1' ).
 	entries := self view entriesIn: repository on: self today.
 	self assert: entries first task equals: task.
 	self assert: entries first item equals: task items first
@@ -96,22 +96,22 @@ NTItemViewTest >> testEntryKnowsItsTask [
 { #category : 'tests - selecting' }
 NTItemViewTest >> testFutureStartIsHidden [
 
-	self task: 'A' section: nil lines: #( '- [ ] later @start(2026-11-11)' '- [ ] now @start(2026-11-10)'
+	self task: 'A' project: nil lines: #( '- [ ] later @start(2026-11-11)' '- [ ] now @start(2026-11-10)'
 	   '- [ ] free' ).
 	self assert: (self titlesIn: self view) equals: #( 'now' 'free' )
 ]
 
 { #category : 'tests - sorting and grouping' }
-NTItemViewTest >> testGroupBySection [
+NTItemViewTest >> testGroupByProject [
 
 	| groups |
-	self task: 'Release' section: 'Pharo' lines: #( '- [ ] r1' ).
-	self task: 'Cables' section: nil lines: #( '- [ ] c1' ).
-	self task: 'Fix CI' section: 'Pharo' lines: #( '- [ ] f1' ).
+	self task: 'Release' project: 'Pharo' lines: #( '- [ ] r1' ).
+	self task: 'Cables' project: nil lines: #( '- [ ] c1' ).
+	self task: 'Fix CI' project: 'Pharo' lines: #( '- [ ] f1' ).
 	groups := (self view
-		           groupBy: 'section';
+		           groupBy: 'project';
 		           yourself) groupsIn: repository on: self today.
-	self assert: groups keys asArray equals: #( 'Unsorted' 'Pharo' ).
+	self assert: groups keys asArray equals: #( 'No project' 'Pharo' ).
 	self assert: (self titlesOf: (groups at: 'Pharo')) equals: #( 'f1' 'r1' )
 ]
 
@@ -119,8 +119,8 @@ NTItemViewTest >> testGroupBySection [
 NTItemViewTest >> testGroupByTask [
 
 	| groups |
-	self task: 'Release' section: 'Pharo' lines: #( '- [ ] r1' '- [ ] r2' ).
-	self task: 'Paper' section: 'Research' lines: #( '- [ ] p1' ).
+	self task: 'Release' project: 'Pharo' lines: #( '- [ ] r1' '- [ ] r2' ).
+	self task: 'Paper' project: 'Research' lines: #( '- [ ] p1' ).
 	groups := (self view
 		           groupBy: 'task';
 		           yourself) groupsIn: repository on: self today.
@@ -134,7 +134,7 @@ NTItemViewTest >> testGroupByWaitingOthers [
 	| groups |
 	self
 		task: 'A'
-		section: nil
+		project: nil
 		lines: #( '- [ ] m1 @waitingOthers(Marcus)' '- [ ] x1 @waitingOthers' '- [ ] m2 @waitingOthers(Marcus)' ).
 	groups := (self view
 		           groupBy: 'waitingOthers';
@@ -146,7 +146,7 @@ NTItemViewTest >> testGroupByWaitingOthers [
 { #category : 'tests - selecting' }
 NTItemViewTest >> testHasKey [
 
-	self task: 'A' section: nil lines: #( '- [ ] w1 @waitingOthers' '- [ ] w2 @waitingOthers(Marcus)'
+	self task: 'A' project: nil lines: #( '- [ ] w1 @waitingOthers' '- [ ] w2 @waitingOthers(Marcus)'
 	   '- [ ] alone' ).
 	self
 		assert: (self titlesIn: (self view
@@ -158,7 +158,7 @@ NTItemViewTest >> testHasKey [
 { #category : 'tests - selecting' }
 NTItemViewTest >> testHasKeyWithValue [
 
-	self task: 'A' section: nil lines: #( '- [ ] h @prio(high)' '- [ ] l @prio(low)' '- [ ] n' ).
+	self task: 'A' project: nil lines: #( '- [ ] h @prio(high)' '- [ ] l @prio(low)' '- [ ] n' ).
 	self
 		assert: (self titlesIn: (self view
 					  has: #( 'prio(high)' );
@@ -169,7 +169,7 @@ NTItemViewTest >> testHasKeyWithValue [
 { #category : 'tests - periods' }
 NTItemViewTest >> testIncludeNoDue [
 
-	self task: 'A' section: nil lines: #( '- [ ] today @due(2026-11-10)' '- [ ] later @due(2026-12-24)'
+	self task: 'A' project: nil lines: #( '- [ ] today @due(2026-11-10)' '- [ ] later @due(2026-12-24)'
 	   '- [ ] none' ).
 	self
 		assert: (self titlesIn: (self view
@@ -190,8 +190,8 @@ NTItemViewTest >> testIsValidPeriod [
 { #category : 'tests - selecting' }
 NTItemViewTest >> testNoConditionListsOpenItemsInFileOrder [
 
-	self task: 'A' section: 'Pharo' lines: #( '- [ ] a1' '- [x] a2 @done(2026-11-02)' '- [ ] a3' ).
-	self task: 'B' section: nil lines: #( '- [ ] b1' ).
+	self task: 'A' project: 'Pharo' lines: #( '- [ ] a1' '- [x] a2 @done(2026-11-02)' '- [ ] a3' ).
+	self task: 'B' project: nil lines: #( '- [ ] b1' ).
 	self assert: (self titlesIn: self view) equals: #( 'a1' 'a3' 'b1' )
 ]
 
@@ -199,7 +199,7 @@ NTItemViewTest >> testNoConditionListsOpenItemsInFileOrder [
 NTItemViewTest >> testNoGroupByGivesOneGroup [
 
 	| groups |
-	self task: 'A' section: nil lines: #( '- [ ] a1' ).
+	self task: 'A' project: nil lines: #( '- [ ] a1' ).
 	groups := self view groupsIn: repository on: self today.
 	self assert: groups keys asArray equals: #( nil ).
 	self assert: (self titlesOf: (groups at: nil)) equals: #( 'a1' )
@@ -210,7 +210,7 @@ NTItemViewTest >> testPeriodMonth [
 
 	self
 		task: 'A'
-		section: nil
+		project: nil
 		lines:
 			#( '- [ ] october @due(2026-10-31)' '- [ ] first @due(2026-11-01)' '- [ ] last @due(2026-11-30)' '- [ ] december @due(2026-12-01)'
 			   '- [ ] lastYear @due(2025-11-15)' ).
@@ -227,7 +227,7 @@ NTItemViewTest >> testPeriodNextDaysStartsToday [
 
 	self
 		task: 'A'
-		section: nil
+		project: nil
 		lines:
 		#( '- [ ] yesterday @due(2026-11-09)' '- [ ] today @due(2026-11-10)' '- [ ] third @due(2026-11-12)'
 		   '- [ ] fourth @due(2026-11-13)' ).
@@ -243,7 +243,7 @@ NTItemViewTest >> testPeriodOverdue [
 
 	self
 		task: 'A'
-		section: nil
+		project: nil
 		lines: #( '- [ ] late @due(2026-11-09)' '- [ ] today @due(2026-11-10)' '- [ ] startedLongAgo @start(2026-10-01)'
 			   '- [x] lateButDone @due(2026-11-01) @done(2026-11-02)' ).
 	self
@@ -259,7 +259,7 @@ NTItemViewTest >> testPeriodToday [
 
 	self
 		task: 'A'
-		section: nil
+		project: nil
 		lines: #( '- [ ] yesterday @due(2026-11-09)' '- [ ] today @due(2026-11-10)' '- [ ] tomorrow @due(2026-11-11)'
 			   '- [ ] none' ).
 	self
@@ -274,7 +274,7 @@ NTItemViewTest >> testPeriodUsesStartWhenNoDue [
 
 	self
 		task: 'A'
-		section: nil
+		project: nil
 		lines: #( '- [ ] startsToday @start(2026-11-10)' '- [ ] dueWins @start(2026-11-10) @due(2026-11-20)' ).
 	self
 		assert: (self titlesIn: (self view
@@ -288,7 +288,7 @@ NTItemViewTest >> testPeriodWeekIsMondayToSunday [
 
 	self
 		task: 'A'
-		section: nil
+		project: nil
 		lines: #( '- [ ] sunBefore @due(2026-11-08)' '- [ ] monday @due(2026-11-09)' '- [ ] sunday @due(2026-11-15)'
 			   '- [ ] mondayAfter @due(2026-11-16)' ).
 	self
@@ -301,7 +301,7 @@ NTItemViewTest >> testPeriodWeekIsMondayToSunday [
 { #category : 'tests - periods' }
 NTItemViewTest >> testPeriodWeekOnSunday [
 
-	self task: 'A' section: nil lines: #( '- [ ] monday @due(2026-11-09)' '- [ ] mondayAfter @due(2026-11-16)' ).
+	self task: 'A' project: nil lines: #( '- [ ] monday @due(2026-11-09)' '- [ ] mondayAfter @due(2026-11-16)' ).
 	self
 		assert: (self titlesOf: ((self view
 					   period: 'week';
@@ -310,14 +310,14 @@ NTItemViewTest >> testPeriodWeekOnSunday [
 ]
 
 { #category : 'tests - selecting' }
-NTItemViewTest >> testSectionsKeepThoseSections [
+NTItemViewTest >> testProjectsKeepThoseProjects [
 
-	self task: 'A' section: 'Pharo' lines: #( '- [ ] a1' ).
-	self task: 'B' section: 'Research' lines: #( '- [ ] b1' ).
-	self task: 'C' section: nil lines: #( '- [ ] c1' ).
+	self task: 'A' project: 'Pharo' lines: #( '- [ ] a1' ).
+	self task: 'B' project: 'Research' lines: #( '- [ ] b1' ).
+	self task: 'C' project: nil lines: #( '- [ ] c1' ).
 	self
 		assert: (self titlesIn: (self view
-					  sections: #( 'Pharo' 'Unsorted' );
+					  projects: #( 'Pharo' 'No project' );
 					  yourself))
 		equals: #( 'a1' 'c1' )
 ]
@@ -325,7 +325,7 @@ NTItemViewTest >> testSectionsKeepThoseSections [
 { #category : 'tests - sorting and grouping' }
 NTItemViewTest >> testSortByCreatedOldestFirst [
 
-	self task: 'A' section: nil lines: #( '- [ ] recent @created(2026-11-08)' '- [ ] none' '- [ ] old @created(2026-10-01)' ).
+	self task: 'A' project: nil lines: #( '- [ ] recent @created(2026-11-08)' '- [ ] none' '- [ ] old @created(2026-10-01)' ).
 	self
 		assert: (self titlesIn: (self view
 					  sortBy: 'created';
@@ -336,7 +336,7 @@ NTItemViewTest >> testSortByCreatedOldestFirst [
 { #category : 'tests - sorting and grouping' }
 NTItemViewTest >> testSortByDuePutsNoDueLast [
 
-	self task: 'A' section: nil lines: #( '- [ ] none' '- [ ] late @due(2026-11-20)' '- [ ] soon @due(2026-11-11)' ).
+	self task: 'A' project: nil lines: #( '- [ ] none' '- [ ] late @due(2026-11-20)' '- [ ] soon @due(2026-11-11)' ).
 	self
 		assert: (self titlesIn: (self view
 					  sortBy: 'due';
@@ -347,7 +347,7 @@ NTItemViewTest >> testSortByDuePutsNoDueLast [
 { #category : 'tests - sorting and grouping' }
 NTItemViewTest >> testSortByPrio [
 
-	self task: 'A' section: nil lines: #( '- [ ] low @prio(low)' '- [ ] normal1' '- [ ] high @prio(high)' '- [ ] normal2' ).
+	self task: 'A' project: nil lines: #( '- [ ] low @prio(low)' '- [ ] normal1' '- [ ] high @prio(high)' '- [ ] normal2' ).
 	self
 		assert: (self titlesIn: (self view
 					  sortBy: 'prio';
@@ -358,7 +358,7 @@ NTItemViewTest >> testSortByPrio [
 { #category : 'tests - selecting' }
 NTItemViewTest >> testTagsMustAllBePresent [
 
-	self task: 'A' section: nil lines: #( '- [ ] both #work #urgent' '- [ ] one #work' '- [ ] none' ).
+	self task: 'A' project: nil lines: #( '- [ ] both #work #urgent' '- [ ] one #work' '- [ ] none' ).
 	self
 		assert: (self titlesIn: (self view
 					  tags: #( 'work' 'urgent' );

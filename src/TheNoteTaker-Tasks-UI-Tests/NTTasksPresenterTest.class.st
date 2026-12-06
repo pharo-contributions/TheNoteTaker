@@ -15,21 +15,21 @@ NTTasksPresenterTest >> presenter [
 ]
 
 { #category : 'tests' }
-NTTasksPresenterTest >> testChildrenOfClosedSection [
+NTTasksPresenterTest >> testChildrenOfClosedProject [
 
 	| presenter office |
-	self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
-	office := self finishedTask: 'Move office' section: 'Admin'.
+	self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	office := self finishedTask: 'Move office' project: 'Admin'.
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	self assert: (presenter childrenOf: 'Finished / Abandoned') asArray equals: { office }
 ]
 
 { #category : 'tests' }
-NTTasksPresenterTest >> testChildrenOfSection [
+NTTasksPresenterTest >> testChildrenOfProject [
 
 	| presenter ci |
-	ci := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
-	self newTask: 'Write paper' section: 'Research' items: #(  ).
+	ci := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	self newTask: 'Write paper' project: 'Research' items: #(  ).
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	self assert: (presenter childrenOf: 'Pharo') asArray equals: { ci }
 ]
@@ -38,7 +38,7 @@ NTTasksPresenterTest >> testChildrenOfSection [
 NTTasksPresenterTest >> testDeleteSelectedTask [
 
 	| presenter ci |
-	ci := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	ci := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	presenter selectTask: ci.
 	presenter deleteSelectedTask.
@@ -65,8 +65,8 @@ NTTasksPresenterTest >> testDeleteSelectedView [
 NTTasksPresenterTest >> testDisplayOfClosedTasks [
 
 	| presenter office grant |
-	office := self finishedTask: 'Move office' section: 'Admin'.
-	grant := self newTask: 'Old grant' section: 'Research' items: #(  ).
+	office := self finishedTask: 'Move office' project: 'Admin'.
+	grant := self newTask: 'Old grant' project: 'Research' items: #(  ).
 	grant abandon.
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	self assert: (presenter displayStringOf: office) equals: '✓ Move office'.
@@ -74,10 +74,10 @@ NTTasksPresenterTest >> testDisplayOfClosedTasks [
 ]
 
 { #category : 'tests' }
-NTTasksPresenterTest >> testDisplayOfSectionAndOpenTask [
+NTTasksPresenterTest >> testDisplayOfProjectAndOpenTask [
 
 	| presenter ci |
-	ci := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' 'b' ).
+	ci := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' 'b' ).
 	ci items first markDoneOn: (self nov: 5).
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	self assert: (presenter displayStringOf: 'Pharo') equals: 'Pharo'.
@@ -103,11 +103,11 @@ NTTasksPresenterTest >> testEditViewFromForm [
 NTTasksPresenterTest >> testEditorSaveRefreshesTreeAndKeepsSelection [
 
 	| presenter ci |
-	ci := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	ci := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	presenter selectTask: ci.
-	presenter editor sectionInput text: 'Admin'.
-	presenter editor applySection.
+	presenter editor projectInput text: 'Admin'.
+	presenter editor applyProject.
 	self assert: presenter roots asArray equals: #( 'Admin' ).
 	self assert: presenter selectedTask equals: ci
 ]
@@ -116,8 +116,8 @@ NTTasksPresenterTest >> testEditorSaveRefreshesTreeAndKeepsSelection [
 NTTasksPresenterTest >> testInvalidTextEditKeepsTheTask [
 
 	| presenter release paper |
-	release := self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes' ).
-	paper := self task: 'Paper' section: 'Research' lines: #( '- [ ] draft' ).
+	release := self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes' ).
+	paper := self task: 'Paper' project: 'Research' lines: #( '- [ ] draft' ).
 	presenter := self presenter.
 	presenter selectTask: release.
 	presenter editor textPresenter text: '- [ ] b @due(2026'.
@@ -138,7 +138,7 @@ NTTasksPresenterTest >> testNewTaskTitled [
 	self assert: (repository tasks includes: task).
 	self assert: task fileReference exists.
 	self assert: presenter selectedTask equals: task.
-	self assert: (presenter roots includes: 'Unsorted')
+	self assert: (presenter roots includes: 'No project')
 ]
 
 { #category : 'tests' }
@@ -157,7 +157,7 @@ NTTasksPresenterTest >> testNewViewFromForm [
 	presenter := self presenter.
 	form := presenter viewFormOn: nil.
 	form nameInput text: 'Pharo only'.
-	form sectionsList selectItems: #( 'Unsorted' ).
+	form projectsList selectItems: #( 'No project' ).
 	self assert: form accept.
 	self assert: presenter viewsList items last name equals: 'Pharo only'.
 	self assert: presenter viewsList selectedItem name equals: 'Pharo only'.
@@ -165,10 +165,10 @@ NTTasksPresenterTest >> testNewViewFromForm [
 ]
 
 { #category : 'tests' }
-NTTasksPresenterTest >> testNoClosedSectionWithoutClosedTasks [
+NTTasksPresenterTest >> testNoClosedProjectWithoutClosedTasks [
 
 	| presenter |
-	self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	self assert: presenter roots asArray equals: #( 'Pharo' )
 ]
@@ -177,7 +177,7 @@ NTTasksPresenterTest >> testNoClosedSectionWithoutClosedTasks [
 NTTasksPresenterTest >> testOpenAndClose [
 
 	| presenter window |
-	self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	window := presenter open.
 	self assert: window isOpen.
@@ -193,7 +193,7 @@ NTTasksPresenterTest >> testReloadReadsNewFiles [
 	repository folder ensureCreateDirectory.
 	repository folder / '2026-11-07_call.md' writeStreamDo: [ :stream | stream nextPutAll: '- [ ] Call Bob' ].
 	presenter reload.
-	self assert: presenter roots asArray equals: #( 'Unsorted' )
+	self assert: presenter roots asArray equals: #( 'No project' )
 ]
 
 { #category : 'tests - views' }
@@ -211,7 +211,7 @@ NTTasksPresenterTest >> testReloadRereadsViews [
 NTTasksPresenterTest >> testRequestTaskFromViewSelectsIt [
 
 	| presenter task |
-	task := self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes @due(2026-11-10)' ).
+	task := self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes @due(2026-11-10)' ).
 	presenter := self presenter.
 	presenter selectView: (repository views viewNamed: 'Today').
 	presenter viewPresenter requestTaskOf: presenter viewPresenter entries first.
@@ -220,22 +220,22 @@ NTTasksPresenterTest >> testRequestTaskFromViewSelectsIt [
 ]
 
 { #category : 'tests' }
-NTTasksPresenterTest >> testRootsAreSectionsThenClosedSection [
+NTTasksPresenterTest >> testRootsAreProjectsThenClosedProject [
 
 	| presenter |
-	self newTask: 'Write paper' section: 'Research' items: #(  ).
-	self newTask: 'Buy cables' section: nil items: #(  ).
-	self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
-	self finishedTask: 'Move office' section: 'Admin'.
+	self newTask: 'Write paper' project: 'Research' items: #(  ).
+	self newTask: 'Buy cables' project: nil items: #(  ).
+	self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	self finishedTask: 'Move office' project: 'Admin'.
 	presenter := NTTasksPresenter newApplication: application model: repository.
-	self assert: presenter roots asArray equals: #( 'Pharo' 'Research' 'Unsorted' 'Finished / Abandoned' )
+	self assert: presenter roots asArray equals: #( 'Pharo' 'Research' 'No project' 'Finished / Abandoned' )
 ]
 
 { #category : 'tests' }
-NTTasksPresenterTest >> testSelectSectionShowsNoTask [
+NTTasksPresenterTest >> testSelectProjectShowsNoTask [
 
 	| presenter ci |
-	ci := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	ci := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	presenter selectTask: ci.
 	presenter taskTree selectPath: #( 1 ).
@@ -247,7 +247,7 @@ NTTasksPresenterTest >> testSelectSectionShowsNoTask [
 NTTasksPresenterTest >> testSelectTaskAfterViewShowsEditor [
 
 	| presenter task |
-	task := self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes' ).
+	task := self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes' ).
 	presenter := self presenter.
 	presenter selectView: (repository views viewNamed: 'Today').
 	presenter selectTask: task.
@@ -260,7 +260,7 @@ NTTasksPresenterTest >> testSelectTaskAfterViewShowsEditor [
 NTTasksPresenterTest >> testSelectTaskShowsItInEditor [
 
 	| presenter ci |
-	ci := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	ci := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	presenter selectTask: ci.
 	self assert: presenter selectedTask equals: ci.
@@ -271,7 +271,7 @@ NTTasksPresenterTest >> testSelectTaskShowsItInEditor [
 NTTasksPresenterTest >> testSelectViewAfterTaskUnselectsTask [
 
 	| presenter task |
-	task := self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes' ).
+	task := self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes' ).
 	presenter := self presenter.
 	presenter selectTask: task.
 	presenter selectView: (repository views viewNamed: 'Today').
@@ -294,8 +294,8 @@ NTTasksPresenterTest >> testSelectViewShowsIt [
 NTTasksPresenterTest >> testSelectingAnotherTaskAppliesTheTextEdit [
 
 	| presenter release paper |
-	release := self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes' ).
-	paper := self task: 'Paper' section: 'Research' lines: #( '- [ ] draft' ).
+	release := self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes' ).
+	paper := self task: 'Paper' project: 'Research' lines: #( '- [ ] draft' ).
 	presenter := self presenter.
 	presenter selectTask: release.
 	presenter editor textPresenter text: '- [ ] notes
@@ -313,7 +313,7 @@ NTTasksPresenterTest >> testSelectingAnotherTaskAppliesTheTextEdit [
 NTTasksPresenterTest >> testTaskSavedRefreshesCounts [
 
 	| presenter task |
-	task := self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes @due(2026-11-10)' ).
+	task := self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes @due(2026-11-10)' ).
 	presenter := self presenter.
 	presenter selectTask: task.
 	presenter editor itemsPresenter toggle: task items first.
@@ -324,7 +324,7 @@ NTTasksPresenterTest >> testTaskSavedRefreshesCounts [
 NTTasksPresenterTest >> testTasksHaveNoChildren [
 
 	| presenter ci |
-	ci := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
+	ci := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	self assert: (presenter childrenOf: ci) isEmpty
 ]
@@ -333,7 +333,7 @@ NTTasksPresenterTest >> testTasksHaveNoChildren [
 NTTasksPresenterTest >> testTickInViewRefreshesTreeAndCounts [
 
 	| presenter task |
-	task := self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes @due(2026-11-10)' '- [ ] slides' ).
+	task := self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes @due(2026-11-10)' '- [ ] slides' ).
 	presenter := self presenter.
 	presenter selectView: (repository views viewNamed: 'Today').
 	presenter viewPresenter toggle: presenter viewPresenter entries first.
@@ -362,7 +362,7 @@ NTTasksPresenterTest >> testViewsLabel [
 NTTasksPresenterTest >> testViewsListShowsViewsWithCounts [
 
 	| presenter |
-	self task: 'Release' section: 'Pharo' lines: #( '- [ ] notes @due(2026-11-10)' '- [ ] slides @due(2026-11-12)' ).
+	self task: 'Release' project: 'Pharo' lines: #( '- [ ] notes @due(2026-11-10)' '- [ ] slides @due(2026-11-12)' ).
 	presenter := self presenter.
 	self
 		assert: (presenter viewsList items collect: [ :each | each name ] as: Array)

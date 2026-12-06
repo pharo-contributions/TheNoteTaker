@@ -15,7 +15,7 @@ Class {
 NTItemViewFormPresenterTest >> formOn: aViewOrNil [
 
 	^ (NTItemViewFormPresenter newApplication: application model: aViewOrNil)
-		  viewSet: viewSet sectionNames: #( 'Admin' 'Pharo' 'Unsorted' );
+		  viewSet: viewSet projectNames: #( 'Admin' 'Pharo' 'No project' );
 		  yourself
 ]
 
@@ -81,7 +81,7 @@ NTItemViewFormPresenterTest >> testFieldsShowTheView [
 
 	| form |
 	form := self formOn: ((NTItemView named: 'Pharo hot')
-			         sections: #( 'Pharo' );
+			         projects: #( 'Pharo' );
 			         tags: #( 'work' 'urgent' );
 			         has: #( 'prio(high)' );
 			         period: 'month';
@@ -89,7 +89,7 @@ NTItemViewFormPresenterTest >> testFieldsShowTheView [
 			         sortBy: 'due';
 			         yourself).
 	self assert: form nameInput text equals: 'Pharo hot'.
-	self assert: form sectionsList selectedItems asArray equals: #( 'Pharo' ).
+	self assert: form projectsList selectedItems asArray equals: #( 'Pharo' ).
 	self assert: form tagsInput text equals: 'work urgent'.
 	self assert: form hasInput text equals: 'prio(high)'.
 	self assert: form periodList selectedItem equals: 'month'.
@@ -125,7 +125,7 @@ NTItemViewFormPresenterTest >> testNewFormHasEmptyFields [
 	view := (self formOn: nil) view.
 	self assert: view name equals: ''.
 	self assert: view period isNil.
-	self assert: view sections isNil.
+	self assert: view projects isNil.
 	self assert: view tags isEmpty.
 	self deny: view includeNoDue.
 	self assert: view groupBy isNil
@@ -158,18 +158,18 @@ NTItemViewFormPresenterTest >> testViewFromFields [
 	| form view |
 	form := self formOn: nil.
 	form nameInput text: 'Admin work'.
-	form sectionsList selectItems: #( 'Admin' 'Unsorted' ).
+	form projectsList selectItems: #( 'Admin' 'No project' ).
 	form tagsInput text: '#work, urgent'.
 	form hasInput text: 'waitingOthers prio(high)'.
 	form periodList selectItem: 'week'.
 	form includeNoDueCheckBox state: true.
-	form groupByList selectItem: 'section'.
+	form groupByList selectItem: 'project'.
 	view := form view.
 	self assert: view name equals: 'Admin work'.
-	self assert: view sections asSet equals: #( 'Admin' 'Unsorted' ) asSet.
+	self assert: view projects asSet equals: #( 'Admin' 'No project' ) asSet.
 	self assert: view tags equals: #( 'work' 'urgent' ).
 	self assert: view has equals: #( 'waitingOthers' 'prio(high)' ).
 	self assert: view period equals: 'week'.
 	self assert: view includeNoDue.
-	self assert: view groupBy equals: 'section'
+	self assert: view groupBy equals: 'project'
 ]

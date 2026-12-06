@@ -145,7 +145,7 @@ NTItemViewSet >> fieldsOf: aView [
 
 	| fields |
 	fields := OrderedCollection with: 'name' -> aView name.
-	aView sections ifNotNil: [ :value | fields add: 'sections' -> value ].
+	aView projects ifNotNil: [ :value | fields add: 'projects' -> value ].
 	aView tags ifNotEmpty: [ :value | fields add: 'tags' -> value ].
 	aView period ifNotNil: [ :value | fields add: 'period' -> value ].
 	aView includeNoDue ifTrue: [ fields add: 'includeNoDue' -> true ].
@@ -206,7 +206,7 @@ NTItemViewSet >> readView: aDictionary [
 	name := aDictionary isDictionary ifTrue: [ aDictionary at: 'name' ifAbsent: [ nil ] ].
 	(name isString and: [ name isNotEmpty ]) ifFalse: [ ^ self fail: 'a view has no name' ].
 	^ (NTItemView named: name)
-		  sections: (self stringsAt: 'sections' in: aDictionary);
+		  projects: (self stringsAt: 'projects' in: aDictionary);
 		  tags: (self stringsAt: 'tags' in: aDictionary);
 		  has: (self stringsAt: 'has' in: aDictionary);
 		  period: (self choiceAt: 'period' in: aDictionary valid: [ :each | NTItemView isValidPeriod: each ]);

@@ -59,7 +59,7 @@ NTTasksApplication class >> demoRepository [
 		       minute: 0
 		       second: 0.
 	release := repository newTaskTitled: 'Pharo 14 release' at: day.
-	release section: 'Pharo'.
+	release project: 'Pharo'.
 	(release addItemTitled: 'Freeze API' on: day asDate) markDoneOn: day asDate.
 	(release addItemTitled: 'Write release notes' on: day asDate)
 		due: (Date year: 2026 month: 11 day: 15);
@@ -67,10 +67,10 @@ NTTasksApplication class >> demoRepository [
 		addTag: 'release'.
 	(release addItemTitled: 'Sign-off' on: day asDate) waitingOthers: 'Marcus'.
 	repository save: release at: day.
-	(repository newTaskTitled: 'Write paper' at: day) section: 'Research'.
+	(repository newTaskTitled: 'Write paper' at: day) project: 'Research'.
 	(repository newTaskTitled: 'Buy cables' at: day) addItemTitled: 'USB-C cable' on: day asDate.
 	office := repository newTaskTitled: 'Move office' at: day.
-	office section: 'Admin'.
+	office project: 'Admin'.
 	(office addItemTitled: 'Pack books' on: day asDate) markDoneOn: day asDate.
 	grant := repository newTaskTitled: 'Old grant idea' at: day.
 	grant abandon.

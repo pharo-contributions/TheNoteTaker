@@ -4,7 +4,7 @@ When Microdown will be upgraded to support - [] and @syntax the writer should us
 
 ## Responsibility:
 
-- I write the metadata block with a fixed key order (`title`, `section`, `status`, `finishedDate`, `creationDate`, `lastModificationDate`), followed by unknown metadata entries in their original order.
+- I write the metadata block with a fixed key order (`title`, `project`, `status`, `finishedDate`, `creationDate`, `lastModificationDate`), followed by unknown metadata entries in their original order.
 - I write one checkbox line per item: `- [ ]` or `- [x]`, the title, then the annotations in their order, then the description lines indented by two spaces.
 - I use `Character lf` as line separator, so files diff cleanly in git.
 
@@ -89,7 +89,8 @@ NTTaskWriter >> metadataEntriesOf: aTask [
 	| entries |
 	entries := OrderedCollection new.
 	entries add: 'title' -> aTask title.
-	(aTask section isNotNil and: [ aTask section isNotEmpty ]) ifTrue: [ entries add: 'section' -> aTask section ].
+	aTask hasOwnId ifTrue: [ entries add: 'id' -> aTask id ].
+	(aTask project isNotNil and: [ aTask project isNotEmpty ]) ifTrue: [ entries add: 'project' -> aTask project ].
 	entries add: 'status' -> aTask status asString.
 	aTask finishedDate ifNotNil: [ :date | entries add: 'finishedDate' -> date yyyymmdd ].
 	aTask creationDate ifNotNil: [ :date | entries add: 'creationDate' -> date printString ].

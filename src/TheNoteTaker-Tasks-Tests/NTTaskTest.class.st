@@ -68,9 +68,9 @@ NTTaskTest >> testAllTags [
 ]
 
 { #category : 'tests' }
-NTTaskTest >> testClosedSectionName [
+NTTaskTest >> testClosedProjectName [
 
-	self assert: NTTask closedSectionName equals: 'Finished / Abandoned'
+	self assert: NTTask closedProjectName equals: 'Finished / Abandoned'
 ]
 
 { #category : 'tests' }
@@ -85,12 +85,12 @@ NTTaskTest >> testDoneCount [
 ]
 
 { #category : 'tests' }
-NTTaskTest >> testEmptySectionIsUnsorted [
+NTTaskTest >> testEmptyProjectIsUnsorted [
 
 	| task |
 	task := NTTask title: 'Buy cables'.
-	task section: ''.
-	self assert: task sectionName equals: 'Unsorted'
+	task project: ''.
+	self assert: task projectName equals: 'No project'
 ]
 
 { #category : 'tests' }
@@ -128,6 +128,16 @@ NTTaskTest >> testFinishedDateWithoutDoneDatesIsUpdateDate [
 ]
 
 { #category : 'tests' }
+NTTaskTest >> testIdDefaultsToTitle [
+
+	| task |
+	task := NTTask title: 'Week'.
+	self assert: task id equals: 'Week'.
+	task id: 'w'.
+	self assert: task id equals: 'w'
+]
+
+{ #category : 'tests' }
 NTTaskTest >> testMoveItemTo [
 
 	| task a b c |
@@ -151,6 +161,17 @@ NTTaskTest >> testNewTaskIsOpen [
 	self deny: task isClosed.
 	self assert: task items isEmpty.
 	self assert: task finishedDate isNil
+]
+
+{ #category : 'tests' }
+NTTaskTest >> testProjectNameDefaultsToUnsorted [
+
+	| task |
+	task := NTTask title: 'Buy cables'.
+	self assert: task project isNil.
+	self assert: task projectName equals: 'No project'.
+	task project: 'Home'.
+	self assert: task projectName equals: 'Home'
 ]
 
 { #category : 'tests' }
@@ -184,26 +205,15 @@ NTTaskTest >> testReplaceContentsFromKeepsIdentityAndFile [
 	task fileReference: file.
 	task addItemTitled: 'old item' on: (self nov: 1).
 	parsed := NTTask title: 'New'.
-	parsed section: 'Pharo'.
+	parsed project: 'Pharo'.
 	parsed otherMetadata at: 'owner' put: 'Stef'.
 	parsed addItemTitled: 'new item' on: (self nov: 2).
 	task replaceContentsFrom: parsed.
 	self assert: task title equals: 'New'.
-	self assert: task section equals: 'Pharo'.
+	self assert: task project equals: 'Pharo'.
 	self assert: (task otherMetadata at: 'owner') equals: 'Stef'.
 	self assert: (task items collect: [ :each | each title ] as: Array) equals: #( 'new item' ).
 	self assert: task fileReference equals: file
-]
-
-{ #category : 'tests' }
-NTTaskTest >> testSectionNameDefaultsToUnsorted [
-
-	| task |
-	task := NTTask title: 'Buy cables'.
-	self assert: task section isNil.
-	self assert: task sectionName equals: 'Unsorted'.
-	task section: 'Home'.
-	self assert: task sectionName equals: 'Home'
 ]
 
 { #category : 'tests' }

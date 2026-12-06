@@ -6,7 +6,7 @@ The format is a metadata block followed by checkbox lines:
 ```
 {
   ""title"" : ""Pharo 14 release"",
-  ""section"" : ""Pharo"",
+  ""project"" : ""Pharo"",
   ""status"" : ""open""
 }
 
@@ -101,7 +101,7 @@ NTTaskReader class >> scriptReadTask [
 	<script>
 	(self read: '{
   "title" : "Pharo 14 release",
-  "section" : "Pharo"
+  "project" : "Pharo"
 }
 
 - [x] Freeze API @done(2026-11-02)
@@ -187,7 +187,8 @@ NTTaskReader >> isItemLine: aString [
 NTTaskReader >> metadataAt: aKey put: aValue startingAt: aLineNumber [
 
 	aKey = 'title' ifTrue: [ ^ task title: aValue ].
-	aKey = 'section' ifTrue: [ ^ task section: aValue ].
+	aKey = 'id' ifTrue: [ ^ task id: aValue ].
+	aKey = 'project' ifTrue: [ ^ task project: aValue ].
 	aKey = 'status' ifTrue: [
 			(NTTask statuses includes: aValue asSymbol) ifFalse: [
 				self errorAt: aLineNumber reason: 'unknown status ' , aValue printString ].
