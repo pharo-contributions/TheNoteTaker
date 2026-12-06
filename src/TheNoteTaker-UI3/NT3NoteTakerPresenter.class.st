@@ -40,7 +40,8 @@ Class {
 		'noteList',
 		'editor',
 		'listedState',
-		'tagsAction'
+		'tagsAction',
+		'folderButton'
 	],
 	#category : 'TheNoteTaker-UI3',
 	#package : 'TheNoteTaker-UI3'
@@ -141,7 +142,12 @@ NT3NoteTakerPresenter >> defaultLayout [
 
 	^ SpBoxLayout newTopToBottom
 		  spacing: 4;
-		  add: searchInput expand: false;
+		  add: (SpBoxLayout newLeftToRight
+				   spacing: 4;
+				   add: searchInput;
+				   add: folderButton expand: false;
+				   yourself)
+		  expand: false;
 		  add: (SpPanedLayout newLeftToRight
 				   positionOfSlider: 30 percent;
 				   add: noteList;
@@ -181,12 +187,23 @@ NT3NoteTakerPresenter >> focusSearch [
 		selectAll
 ]
 
+{ #category : 'accessing' }
+NT3NoteTakerPresenter >> folderButton [
+
+	^ folderButton
+]
+
 { #category : 'initialization' }
 NT3NoteTakerPresenter >> initializePresenters [
 
 	searchInput := self newSearchInput
 		               placeholder: 'Search, or Enter to create a note';
 		               yourself.
+	folderButton := self newButton
+		                  icon: (self iconNamed: #open);
+		                  help: 'Open the notes folder in the file browser';
+		                  action: [ self application openNotesFolderInOSFileBrowser ];
+		                  yourself.
 	noteList := self instantiate: NT3NoteListPresenter.
 	editor := self instantiate: NT3NoteEditorPresenter.
 	tagsAction := SpAction new

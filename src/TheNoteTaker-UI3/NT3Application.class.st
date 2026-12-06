@@ -296,6 +296,13 @@ NT3Application >> notesTagged: aTagName [
 	^ container notes select: [ :note | note tags anySatisfy: [ :tag | tag tagName = aTagName ] ]
 ]
 
+{ #category : 'actions' }
+NT3Application >> openNotesFolderInOSFileBrowser [
+	"Open the notes folder in the file browser of the operating system, creating the folder when missing"
+
+	self notesFolder asFileReference ensureCreateDirectory openInOSFileBrowser
+]
+
 { #category : 'notes' }
 NT3Application >> removeTagNamed: aTagName [
 	"Remove the tag named aTagName from every note having it, and save these notes"
