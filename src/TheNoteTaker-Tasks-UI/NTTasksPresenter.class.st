@@ -121,7 +121,7 @@ NTTasksPresenter >> defaultLayout [
 						    spacing: 4;
 						    add: viewsLabel expand: false;
 						    add: viewsList height: 140;
-						    add: 'Tasks' expand: false;
+						    add: 'Lists' expand: false;
 						    add: taskTree;
 						    yourself);
 				   add: detailLayout;
@@ -235,8 +235,8 @@ NTTasksPresenter >> newTaskTitled: aString [
 NTTasksPresenter >> newTasksToolbar [
 
 	^ self newToolbar
-		  add: (self toolbarButton: 'New task' icon: #add action: [ self requestNewTask ]);
-		  add: (self toolbarButton: 'Delete' icon: #remove action: [ self requestDeleteSelectedTask ]);
+		  add: (self toolbarButton: 'New list' icon: #add action: [ self requestNewTask ]);
+		  add: (self toolbarButton: 'Delete list' icon: #remove action: [ self requestDeleteSelectedTask ]);
 		  add: (self toolbarButton: 'Reload' icon: #refresh action: [ self reload ]);
 		  add: (self toolbarButton: 'New view' icon: #add action: [ self requestNewView ]);
 		  add: (self toolbarButton: 'Edit view' icon: #edit action: [ self requestEditSelectedView ]);
@@ -282,8 +282,8 @@ NTTasksPresenter >> requestDeleteSelectedTask [
 
 	self selectedTask ifNil: [ ^ self ] ifNotNil: [ :task |
 			(self application newConfirm
-				 title: 'Delete task';
-				 label: ('Delete the task {1} and its file?' format: { task title printString });
+				 title: 'Delete list';
+				 label: ('Delete the list {1} and its file?' format: { task title printString });
 				 openModal) ifTrue: [ self deleteSelectedTask ] ]
 ]
 
@@ -307,8 +307,8 @@ NTTasksPresenter >> requestEditSelectedView [
 NTTasksPresenter >> requestNewTask [
 
 	(self application newRequest
-		 title: 'New task';
-		 message: 'Title of the new task';
+		 title: 'New list';
+		 message: 'Title of the new list';
 		 openModal) ifNotNil: [ :title | self newTaskTitled: title ]
 ]
 

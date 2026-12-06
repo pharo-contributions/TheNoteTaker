@@ -3,7 +3,7 @@ I edit one task: its title, its section, its status, and its items in two tabs, 
 
 ## Responsibility:
 
-- I show the title and the section (applied when Enter is pressed), the status, and a button to abandon or reopen the task.
+- I show the title and the section (applied when Enter is pressed), the status, and a button to abandon or reopen the task; below them, a reminder of the keys and tags of an item line (`keysHint`).
 - My List tab edits the items; my Text tab, selected when a task is shown, shows the body of the file without its metadata block (the title and section have their own fields): the items and the free text around them (see the comment of `NTTaskReader`). While empty it shows the convention (`NTTaskEditorPresenter class>>#textConvention`), also its help. The text read back replaces the items and free text only: the metadata of the task is kept.
 - A Text edit is read back and saved when the Text tab is left, on Cmd+S, or when my owner calls `applyPendingText` before it shows another task. When a line cannot be read I stay on the Text tab, select the line and say why.
 - When the task changes elsewhere (the List tab, a view), the Text tab shows it again, unless it holds an edit.
@@ -55,7 +55,8 @@ Class {
 		'savedBlock',
 		'isShowingText',
 		'isSwitchingPage',
-		'shownText'
+		'shownText',
+		'keysHintLabel'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -70,6 +71,13 @@ NTTaskEditorPresenter class >> exampleInMemory [
 	^ (self newApplication: NTTasksApplication new model: repository tasks first)
 		  repository: repository;
 		  yourself
+]
+
+{ #category : 'documentation' }
+NTTaskEditorPresenter class >> keysHint [
+	"Answer the reminder of the keys and tags of a task line, shown between the title and the tabs"
+
+	^ '@due(2026-12-01) @prio(high) @waitingOthers(Stef) #tag'
 ]
 
 { #category : 'documentation' }
@@ -150,6 +158,7 @@ NTTaskEditorPresenter >> defaultLayout [
 				   add: abandonButton expand: false;
 				   yourself)
 		  expand: false;
+		  add: keysHintLabel expand: false;
 		  add: notebook;
 		  add: errorLabel expand: false;
 		  yourself
@@ -199,6 +208,10 @@ NTTaskEditorPresenter >> initializePresenters [
 		                 help: self class textConvention;
 		                 yourself.
 	errorLabel := self newLabel.
+	keysHintLabel := self newLabel
+		                 label: self class keysHint;
+		                 addStyle: 'dim';
+		                 yourself.
 	listPage := SpNotebookPage title: 'List' provider: [ itemsPresenter ].
 	textPage := SpNotebookPage title: 'Text' provider: [ textPresenter ].
 	"the Text tab comes first: people type their tasks freely, the List tab is for ticking and fine edits"
@@ -237,6 +250,12 @@ NTTaskEditorPresenter >> isOnListPage [
 NTTaskEditorPresenter >> itemsPresenter [
 
 	^ itemsPresenter
+]
+
+{ #category : 'accessing' }
+NTTaskEditorPresenter >> keysHintLabel [
+
+	^ keysHintLabel
 ]
 
 { #category : 'private - pages' }
