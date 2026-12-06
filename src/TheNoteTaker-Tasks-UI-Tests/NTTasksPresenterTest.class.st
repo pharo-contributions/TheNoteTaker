@@ -142,6 +142,62 @@ NTTasksPresenterTest >> testInvalidTextEditKeepsTheTask [
 ]
 
 { #category : 'tests - new layout' }
+NTTasksPresenterTest >> testNewListKeepsTheSelectedList [
+
+	| presenter first second |
+	first := self newTask: 'First' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter selectTask: first.
+	presenter editor titleInput text: 'Second'.
+	presenter editor projectInput text: 'Research'.
+	presenter editor newListButton performAction.
+	self assert: first title equals: 'First'.
+	self assert: first project equals: 'Pharo'.
+	self assert: first items size equals: 1.
+	second := repository taskWithId: 'Second'.
+	self assert: second project equals: 'Research'.
+	self assert: second items isEmpty.
+	self assert: presenter selectedTask identicalTo: second
+]
+
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testNewListNeedsAName [
+
+	| presenter count |
+	presenter := self presenter.
+	count := repository tasks size.
+	presenter editor newListButton performAction.
+	self assert: repository tasks size equals: count.
+	self assert: (presenter editor errorLabel label includesSubstring: 'name')
+]
+
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testNewListSavesTheTextOfTheSelectedList [
+
+	| presenter first |
+	first := self newTask: 'First' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter selectTask: first.
+	presenter editor textPresenter text: '- a
+- b'.
+	presenter editor titleInput text: 'Second'.
+	presenter editor newListButton performAction.
+	self assert: first items size equals: 2
+]
+
+{ #category : 'tests - new layout' }
+NTTasksPresenterTest >> testNewListWithoutProjectIsUnsorted [
+
+	| presenter task |
+	presenter := self presenter.
+	presenter editor titleInput text: 'Groceries'.
+	presenter editor newListButton performAction.
+	task := repository taskWithId: 'Groceries'.
+	self assert: task project isNil.
+	self assert: (presenter childrenOf: NTTask unsortedProjectName) asArray equals: { task }
+]
+
+{ #category : 'tests - new layout' }
 NTTasksPresenterTest >> testNewTaskListTakesTheProjectOfTheSelectedList [
 
 	| presenter task |
