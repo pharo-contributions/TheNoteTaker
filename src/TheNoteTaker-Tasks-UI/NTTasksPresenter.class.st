@@ -487,15 +487,14 @@ NTTasksPresenter >> taskListActions [
 NTTasksPresenter >> taskSelected: aTaskOrNil [
 	"Selecting a project shows no task but keeps a selected view on the right.
 	The pending Text edit of the task shown is applied first; when its text cannot be read, that task is selected again.
-	A task list selected gets the focus in its name"
+	The focus stays in the tree, to move through it with the arrow keys: only New task list moves it to the name"
 
 	aTaskOrNil == editor model ifFalse: [
 			self applyPendingText ifFalse: [ ^ self selectAgainEditedTask ].
 			editor model: aTaskOrNil ].
 	aTaskOrNil ifNil: [ ^ self ].
 	viewsList unselectAll.
-	self showDetail: editor.
-	editor titleInput takeKeyboardFocus
+	self showDetail: editor
 ]
 
 { #category : 'accessing' }
