@@ -43,6 +43,8 @@ NT3Application scriptStart
 ### Implementation Points
 
 Unsaved notes are tracked here rather than with `NTNote>>isDirty`, which reads the file each time.
+
+`start` and `startFullScreen` open the window in the UI process (`openInUIProcess:`), even when they are sent from another process such as a startup script or a command line eval. Otherwise both processes lay out the note list at once: FastTable then fills its visible rows from both and draws them in a wrong order, some rows hidden.
 "
 Class {
 	#name : 'NT3Application',
@@ -326,6 +328,18 @@ NT3Application >> notesTagged: aTagName [
 	^ container notes select: [ :note | note tags anySatisfy: [ :tag | tag tagName = aTagName ] ]
 ]
 
+{ #category : 'private - running' }
+NT3Application >> openInUIProcess: aBlock [
+	"Evaluate aBlock, which opens a window, in the UI process and answer once it is done.
+	A window opened from another process (a startup script, a command line eval, a forked process) is laid out by both processes at once: the note list then shows its rows in a wrong order, some rows hidden"
+
+	| done |
+	Processor activeProcess == UIManager default uiProcess ifTrue: [ ^ aBlock value ].
+	done := Semaphore new.
+	self defer: [ aBlock ensure: [ done signal ] ].
+	done wait
+]
+
 { #category : 'actions' }
 NT3Application >> openNotesFolderInOSFileBrowser [
 	"Open the notes folder in the file browser of the operating system, creating the folder when missing"
@@ -431,18 +445,18 @@ NT3Application >> showsTags: aBoolean [
 
 { #category : 'running' }
 NT3Application >> start [
-	"Load the notes of the notes folder and open the note taker window"
+	"Load the notes of the notes folder and open the note taker window, in the UI process: see openInUIProcess:"
 
 	self loadNotes.
-	(self instantiate: NT3NoteTakerPresenter) open
+	self openInUIProcess: [ (self instantiate: NT3NoteTakerPresenter) open ]
 ]
 
 { #category : 'running' }
 NT3Application >> startFullScreen [
-	"Load the notes of the notes folder and open the note taker as the world window, for the packaged application"
+	"Load the notes of the notes folder and open the note taker as the world window, for the packaged application, in the UI process: see openInUIProcess:"
 
 	self loadNotes.
-	(self instantiate: NT3NoteTakerPresenter) asWorldWindow open
+	self openInUIProcess: [ (self instantiate: NT3NoteTakerPresenter) asWorldWindow open ]
 ]
 
 { #category : 'notes' }

@@ -145,7 +145,10 @@ NT3NoteTakerPresenter >> defaultLayout [
 		  add: (SpBoxLayout newLeftToRight
 				   spacing: 4;
 				   add: searchInput;
-				   add: folderButton expand: false;
+				   add: folderButton withConstraints: [ :constraints |
+						   constraints
+							   expand: false;
+							   width: 28 ];
 				   yourself)
 		  expand: false;
 		  add: (SpPanedLayout newLeftToRight
