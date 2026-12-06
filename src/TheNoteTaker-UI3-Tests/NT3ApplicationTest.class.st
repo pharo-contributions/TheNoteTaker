@@ -555,11 +555,11 @@ NT3ApplicationTest >> testTagStyleIsDeclared [
 { #category : 'tests' }
 NT3ApplicationTest >> testTaskListsAreInTheNotesFolder [
 
-	| app folder |
-	folder := FileSystem memory root / 'notes'.
+	| app notes |
+	notes := FileSystem memory root / 'notes'.
 	app := NT3Application new.
-	app notesFolder: folder.
-	self assert: app tasksRepository folder equals: folder / 'Tasks'
+	app notesFolder: notes.
+	self assert: app tasksRepository folder equals: notes
 ]
 
 { #category : 'tests - menu' }

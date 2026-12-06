@@ -492,9 +492,9 @@ NT3Application >> tagNotes: aCollectionOfNotes adding: addedTagNames removing: r
 
 { #category : 'accessing' }
 NT3Application >> tasksFolder [
-	"Answer the folder of the task lists: the Tasks subfolder of the notes folder, skipped when the notes are read"
+	"Answer the folder of the task lists: the notes folder; task files end with .tasks.md and are skipped when the notes are read"
 
-	^ self notesFolder asFileReference / NTContainer tasksFolderName
+	^ self notesFolder asFileReference
 ]
 
 { #category : 'accessing' }

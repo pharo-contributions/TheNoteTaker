@@ -755,8 +755,9 @@ NTContainerTest >> testTaskListsAreNotNotes [
 
 	| files folder |
 	folder := FileSystem memory root / 'notes'.
-	(folder / 'Tasks') ensureCreateDirectory.
-	folder / 'Tasks' / '2026-12-06_week.md' writeStreamDo: [ :s | s nextPutAll: '{ "title" : "Week" }' ].
+	folder ensureCreateDirectory.
+	folder / '2026-12-06_week.tasks.md' writeStreamDo: [ :s | s nextPutAll: '{ "title" : "Week" }' ].
+	folder / 'views.tasks.md' writeStreamDo: [ :s | s nextPutAll: '' ].
 	folder / 'a.md' writeStreamDo: [ :s | s nextPutAll: '# A' ].
 	files := OrderedCollection new.
 	NTContainer new noteFilesIn: folder do: [ :each | files add: each basename ].

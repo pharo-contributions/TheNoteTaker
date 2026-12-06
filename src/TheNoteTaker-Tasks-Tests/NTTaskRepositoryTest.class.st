@@ -93,7 +93,7 @@ NTTaskRepositoryTest >> testFilesNeverMove [
 	task title: 'Fix the CI on Linux'.
 	self finish: task.
 	self assert: task fileReference equals: file.
-	self assert: (folder files collect: [ :each | each basename ] as: Array) equals: #( '2026-11-04_fix_ci.md' )
+	self assert: (folder files collect: [ :each | each basename ] as: Array) equals: #( '2026-11-04_fix_ci.tasks.md' )
 ]
 
 { #category : 'tests - ids' }
@@ -128,7 +128,7 @@ NTTaskRepositoryTest >> testNewTaskCreatesIsoNamedFile [
 
 	| task |
 	task := repository newTaskTitled: 'Pharo 14 release!' at: (self timeOn: 4).
-	self assert: task fileReference basename equals: '2026-11-04_pharo_14_release.md'.
+	self assert: task fileReference basename equals: '2026-11-04_pharo_14_release.tasks.md'.
 	self assert: task fileReference exists.
 	self assert: task creationDate equals: (self timeOn: 4).
 	self assert: (repository tasks includes: task)
@@ -158,7 +158,7 @@ NTTaskRepositoryTest >> testNewTaskWithEmptyTitleIsNamedUntitled [
 
 	| task |
 	task := repository newTaskTitled: '???' at: (self timeOn: 4).
-	self assert: task fileReference basename equals: '2026-11-04_untitled.md'
+	self assert: task fileReference basename equals: '2026-11-04_untitled.tasks.md'
 ]
 
 { #category : 'tests' }
@@ -167,8 +167,8 @@ NTTaskRepositoryTest >> testNewTaskWithSameNameGetsUniqueFile [
 	| first second |
 	first := repository newTaskTitled: 'Fix CI' at: (self timeOn: 4).
 	second := repository newTaskTitled: 'Fix CI' at: (self timeOn: 4).
-	self assert: first fileReference basename equals: '2026-11-04_fix_ci.md'.
-	self assert: second fileReference basename equals: '2026-11-04_fix_ci_2.md'
+	self assert: first fileReference basename equals: '2026-11-04_fix_ci.tasks.md'.
+	self assert: second fileReference basename equals: '2026-11-04_fix_ci_2.tasks.md'
 ]
 
 { #category : 'tests' }
@@ -176,6 +176,18 @@ NTTaskRepositoryTest >> testNonMarkdownFilesAreIgnored [
 
 	self write: 'hello' to: 'notes.txt'.
 	self assert: repository tasks isEmpty
+]
+
+{ #category : 'tests' }
+NTTaskRepositoryTest >> testNotesOfTheFolderAreNotTasks [
+
+	| count |
+	repository newTaskTitled: 'Week'.
+	repository folder / 'a note.md' writeStreamDo: [ :s | s nextPutAll: '# A note' ].
+	count := repository tasks size.
+	repository reload.
+	self assert: repository tasks size equals: count.
+	self assert: repository unreadableFiles isEmpty
 ]
 
 { #category : 'tests' }
@@ -244,7 +256,7 @@ NTTaskRepositoryTest >> testReloadReadsExternalFile [
 	self
 		write: (self text: '- [ ] Call Bob
 ')
-		to: '2026-11-07_call.md'.
+		to: '2026-11-07_call.tasks.md'.
 	repository reload.
 	self assert: repository tasks size equals: 1
 ]
@@ -268,7 +280,7 @@ NTTaskRepositoryTest >> testReloadRereadsViewsFile [
 
 	repository views.
 	folder ensureCreateDirectory.
-	folder / 'views.md' writeStreamDo: [ :s | s nextPutAll: '{ "views" : [ { "name" : "Mine" } ] }' ].
+	folder / 'views.tasks.md' writeStreamDo: [ :s | s nextPutAll: '{ "views" : [ { "name" : "Mine" } ] }' ].
 	repository reload.
 	self assert: (repository views views collect: [ :each | each name ] as: Array) equals: #( 'Mine' )
 ]
@@ -316,7 +328,7 @@ NTTaskRepositoryTest >> testSaveViewsWritesViewsFile [
 
 	repository views add: (NTItemView named: 'Pharo only').
 	repository saveViews.
-	self assert: (folder / 'views.md') contents equals: repository views text
+	self assert: (folder / 'views.tasks.md') contents equals: repository views text
 ]
 
 { #category : 'tests' }
@@ -330,6 +342,14 @@ NTTaskRepositoryTest >> testSaveWritesFile [
 ]
 
 { #category : 'tests' }
+NTTaskRepositoryTest >> testTaskFilesEndWithTasksMd [
+
+	| task |
+	task := repository newTaskTitled: 'Note taker'.
+	self assert: (task fileReference basename endsWith: '_note_taker.tasks.md')
+]
+
+{ #category : 'tests' }
 NTTaskRepositoryTest >> testTasksAreSortedByFileName [
 
 	self
@@ -337,13 +357,13 @@ NTTaskRepositoryTest >> testTasksAreSortedByFileName [
   "title" : "B"
 }
 ')
-		to: '2026-11-07_b.md'.
+		to: '2026-11-07_b.tasks.md'.
 	self
 		write: (self text: '{
   "title" : "A"
 }
 ')
-		to: '2026-11-02_a.md'.
+		to: '2026-11-02_a.tasks.md'.
 	self assert: (repository tasks collect: [ :each | each title ] as: Array) equals: #( 'A' 'B' )
 ]
 
@@ -353,13 +373,13 @@ NTTaskRepositoryTest >> testUnreadableFileIsSkipped [
 	self
 		write: (self text: '- [ ] b @due(2026
 ')
-		to: '2026-11-07_bad.md'.
+		to: '2026-11-07_bad.tasks.md'.
 	self
 		write: (self text: '- [ ] Call Bob
 ')
-		to: '2026-11-07_call.md'.
+		to: '2026-11-07_call.tasks.md'.
 	self assert: repository tasks size equals: 1.
-	self assert: (repository unreadableFiles collect: [ :each | each key basename ] as: Array) equals: #( '2026-11-07_bad.md' )
+	self assert: (repository unreadableFiles collect: [ :each | each key basename ] as: Array) equals: #( '2026-11-07_bad.tasks.md' )
 ]
 
 { #category : 'tests - errors' }
@@ -367,7 +387,7 @@ NTTaskRepositoryTest >> testUnreadableViewsFileGivesDefaultsAndError [
 
 	| other |
 	folder ensureCreateDirectory.
-	folder / 'views.md' writeStreamDo: [ :s | s nextPutAll: '{ "views" : [ { "period" : "today" } ] }' ].
+	folder / 'views.tasks.md' writeStreamDo: [ :s | s nextPutAll: '{ "views" : [ { "period" : "today" } ] }' ].
 	other := NTTaskRepository on: folder.
 	self assert: other views views size equals: NTItemViewSet defaults views size.
 	self assert: other viewsError messageText equals: 'a view has no name'
@@ -379,14 +399,14 @@ NTTaskRepositoryTest >> testViewsAreDefaultsWithoutViewsFile [
 	self
 		assert: (repository views views collect: [ :each | each name ] as: Array)
 		equals: (NTItemViewSet defaults views collect: [ :each | each name ] as: Array).
-	self deny: (folder / 'views.md') exists
+	self deny: (folder / 'views.tasks.md') exists
 ]
 
 { #category : 'tests - views' }
 NTTaskRepositoryTest >> testViewsAreReadFromViewsFile [
 
 	folder ensureCreateDirectory.
-	folder / 'views.md' writeStreamDo: [ :s | s nextPutAll: '{ "views" : [ { "name" : "Mine", "period" : "week" } ] }' ].
+	folder / 'views.tasks.md' writeStreamDo: [ :s | s nextPutAll: '{ "views" : [ { "name" : "Mine", "period" : "week" } ] }' ].
 	self assert: ((NTTaskRepository on: folder) views viewNamed: 'Mine') period equals: 'week'
 ]
 
