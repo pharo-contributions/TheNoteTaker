@@ -1,10 +1,10 @@
 "
-I edit one task: its title, its section, its status, and its items in two tabs, List and Text. A task opens on the Text tab.
+I edit one task: its title, its section, its status, and its items in two tabs, Text then List. A task opens on the Text tab, the first place for input: people type their tasks freely there, and the List tab is for ticking and fine edits.
 
 ## Responsibility:
 
 - I show the title and the section (applied when Enter is pressed), the status, and a button to abandon or reopen the task.
-- My List tab edits the items; my Text tab, selected when a task is shown, shows the item lines of the file without its metadata block (the title and section have their own fields). The text read back only replaces the items: the metadata of the task is kept.
+- My List tab edits the items; my Text tab, selected when a task is shown, shows the body of the file without its metadata block (the title and section have their own fields): the items and the free text around them (see the comment of `NTTaskReader`). While empty it shows the convention (`NTTaskEditorPresenter class>>#textConvention`), also its help. The text read back replaces the items and free text only: the metadata of the task is kept.
 - A Text edit is read back and saved when the Text tab is left, on Cmd+S, or when my owner calls `applyPendingText` before it shows another task. When a line cannot be read I stay on the Text tab, select the line and say why.
 - When the task changes elsewhere (the List tab, a view), the Text tab shows it again, unless it holds an edit.
 - I save the task to the repository after every change and tell my owner, so it can refresh.
@@ -70,6 +70,20 @@ NTTaskEditorPresenter class >> exampleInMemory [
 	^ (self newApplication: NTTasksApplication new model: repository tasks first)
 		  repository: repository;
 		  yourself
+]
+
+{ #category : 'documentation' }
+NTTaskEditorPresenter class >> textConvention [
+	"Answer how to write tasks in the Text tab, shown while it is empty and as its help"
+
+	^ 'Type freely. Only the lines starting with "- " become tasks:
+- [ ] an open task
+- [x] a done task
+- a task written quickly, saved as "- [ ] ..."
+  an indented line below a task is its description
+Add to a task: @due(2026-12-20) @start(2026-12-01) @prio(high) @waitingOthers(Marcus) #tag
+Any other line (headings, notes, blank lines) is kept as written.
+Cmd+S saves.'
 ]
 
 { #category : 'accessing' }
@@ -180,13 +194,17 @@ NTTaskEditorPresenter >> initializePresenters [
 		                 action: [ self toggleAbandon ];
 		                 yourself.
 	itemsPresenter := self instantiate: NTTaskItemsPresenter.
-	textPresenter := self newText.
+	textPresenter := self newText
+		                 placeholder: self class textConvention;
+		                 help: self class textConvention;
+		                 yourself.
 	errorLabel := self newLabel.
 	listPage := SpNotebookPage title: 'List' provider: [ itemsPresenter ].
 	textPage := SpNotebookPage title: 'Text' provider: [ textPresenter ].
+	"the Text tab comes first: people type their tasks freely, the List tab is for ticking and fine edits"
 	notebook := self newNotebook
-		            addPage: listPage;
 		            addPage: textPage;
+		            addPage: listPage;
 		            yourself
 ]
 
@@ -251,8 +269,8 @@ NTTaskEditorPresenter >> pageChangedTo: aPage [
 
 { #category : 'private - pages' }
 NTTaskEditorPresenter >> readTextIfInvalid: aBlock [
-	"Read the items of the Text tab into the model and save it; answer the model, or nil when there is none.
-	A Markdown heading before the items renames the task. When the text cannot be read, show the error and answer the value of aBlock"
+	"Read the items and free text of the Text tab into the model and save it; answer the model, or nil when there is none.
+	When the text cannot be read, show the error and answer the value of aBlock"
 
 	| text parsed |
 	self model ifNil: [ ^ nil ].
@@ -265,7 +283,6 @@ NTTaskEditorPresenter >> readTextIfInvalid: aBlock [
 	shownText := text.
 	errorLabel label: ''.
 	self model replaceItemsFrom: parsed.
-	parsed title ifNotEmpty: [ :title | self model title: title ].
 	self updateFields.
 	self saveTask.
 	^ self model

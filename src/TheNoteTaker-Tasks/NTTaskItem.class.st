@@ -45,6 +45,8 @@ See `NTTaskItem class >> #exampleReleaseNotes`.
 
 - Key values are kept as the strings found in the file; typed accessors convert them (ISO dates `yyyy-mm-dd`).
 - A key without a value (`@waitingOthers`) has a nil value.
+
+`textBefore` is the free text written just above my line in the task file, kept as written (each line ended by a line feed).
 "
 Class {
 	#name : 'NTTaskItem',
@@ -53,7 +55,8 @@ Class {
 		'title',
 		'description',
 		'isDone',
-		'annotations'
+		'annotations',
+		'textBefore'
 	],
 	#category : 'TheNoteTaker-Tasks-Model',
 	#package : 'TheNoteTaker-Tasks',
@@ -369,6 +372,19 @@ NTTaskItem >> start: aDateOrNil [
 NTTaskItem >> tags [
 
 	^ annotations select: [ :each | each isTag ] thenCollect: [ :each | each name ]
+]
+
+{ #category : 'accessing' }
+NTTaskItem >> textBefore [
+	"Answer the free text written just above my line in the task file, '' when there is none. Its lines are kept as written, blank lines included"
+
+	^ textBefore ifNil: [ '' ]
+]
+
+{ #category : 'accessing' }
+NTTaskItem >> textBefore: aString [
+
+	textBefore := aString
 ]
 
 { #category : 'accessing' }

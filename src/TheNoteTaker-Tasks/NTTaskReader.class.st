@@ -48,12 +48,13 @@ See `NTTaskReader class >> #exampleReader`.
 - This reader will be replaced by a Microdown visitor once Microdown understands `[x]` and `@key(...)`; `NTTaskWriter` round-trip tests are the contract.
 - After reading, the task status is updated from the items (items win over a stale status, except `#abandoned`).
 
-## Markdown typed in the Text tab
+## Free text
 
-Besides the file format, I read what is natural to type:
-- a plain bullet, `- text` or `* text`, is an open item, written back as `- [ ] text`;
-- a Markdown heading (`# Title`, `### Title`) before the first item gives the title of the task; after an item it is an error.
-A line starting with `#` without a space after the `#` signs is not a heading (`#tag`).
+The body of a task is typed freely; only the lines starting with ""- "" are items:
+- `- [ ] title` and `- [x] title` are open and done items; a plain bullet, `- title`, is an open item, written back as `- [ ] title`;
+- an indented line just below an item (or its description) is part of its description;
+- every other line (headings, notes, `* text`, `#tag` alone, blank lines) is free text, kept as written: given to the item below it (`NTTaskItem>>#textBefore`), or to the task after the last item (`NTTask>>#textAfter`). The blank lines starting and ending the body are dropped.
+Only an item line can be invalid, for instance a key without its closing parenthesis.
 "
 Class {
 	#name : 'NTTaskReader',
@@ -158,17 +159,6 @@ NTTaskReader >> errorOn: aLine reason: aString [
 	^ NTTaskParseError signalLine: index text: aLine reason: aString
 ]
 
-{ #category : 'private - items' }
-NTTaskReader >> headingTextOf: aString [
-	"Answer the text of aString when it is a Markdown heading ('# Title', '### Title'), otherwise nil"
-
-	| level |
-	level := 0.
-	[ level < aString size and: [ (aString at: level + 1) = $# ] ] whileTrue: [ level := level + 1 ].
-	(level > 0 and: [ level < aString size and: [ (aString at: level + 1) = Character space ] ]) ifFalse: [ ^ nil ].
-	^ (aString allButFirst: level) trimBoth ifEmpty: [ nil ]
-]
-
 { #category : 'initialization' }
 NTTaskReader >> initialize [
 
@@ -179,10 +169,10 @@ NTTaskReader >> initialize [
 
 { #category : 'private - items' }
 NTTaskReader >> isBulletLine: aString [
-	"Answer whether aString is a plain Markdown bullet, '- text' or '* text', read as an open item"
+	"Answer whether aString is a plain bullet, '- text', read as an open item"
 
 	^ aString size > 2 and: [
-		  ('-*' includes: aString first) and: [ (aString at: 2) = Character space and: [ (aString allButFirst: 2) trimBoth notEmpty ] ] ]
+		  aString first = $- and: [ (aString at: 2) = Character space and: [ (aString allButFirst: 2) trimBoth isNotEmpty ] ] ]
 ]
 
 { #category : 'private - items' }
@@ -262,24 +252,32 @@ NTTaskReader >> readItemLine: aString [
 
 { #category : 'private - items' }
 NTTaskReader >> readItems [
-	"Read the item lines and the indented description lines that follow each of them.
-	A Markdown heading before the first item gives the title of the task"
+	"Read the body: the item lines ('- [ ] title' or '- title'), the indented description lines just below an item, and the free text around them, kept as written.
+	Free text is given to the item below it, or to the task when it comes after the last item. The blank lines starting and ending the body are not kept"
 
-	| item |
+	| item freeLines |
 	item := nil.
+	freeLines := OrderedCollection new.
 	index to: lines size do: [ :lineIndex |
 			| line |
 			index := lineIndex.
 			line := lines at: lineIndex.
-			line isAllSeparators ifFalse: [
-					line first isSeparator
-						ifTrue: [
-								item ifNil: [ self errorOn: line reason: 'description without an item above it' ].
-								self addDescriptionLine: line to: item ]
-						ifFalse: [
-								(self headingTextOf: line) ifNil: [ item := task addItem: (self readItemLine: line) ] ifNotNil: [ :heading |
-										item ifNotNil: [ self errorOn: line reason: 'a heading gives the task title: it must come before the items' ].
-										task title: heading ] ] ] ]
+			line isAllSeparators
+				ifTrue: [ (item isNotNil or: [ freeLines isNotEmpty ]) ifTrue: [ freeLines add: '' ] ]
+				ifFalse: [
+						((self isItemLine: line) or: [ self isBulletLine: line ])
+							ifTrue: [
+									item := task addItem: (self readItemLine: line).
+									item textBefore: (self textOf: freeLines).
+									freeLines := OrderedCollection new ]
+							ifFalse: [
+									(line first isSeparator and: [ item isNotNil and: [ freeLines allSatisfy: [ :each | each isEmpty ] ] ])
+										ifTrue: [
+												freeLines := OrderedCollection new.
+												self addDescriptionLine: line to: item ]
+										ifFalse: [ freeLines add: line ] ] ] ].
+	[ freeLines isNotEmpty and: [ freeLines last isEmpty ] ] whileTrue: [ freeLines removeLast ].
+	task textAfter: (self textOf: freeLines)
 ]
 
 { #category : 'private - items' }
@@ -329,4 +327,15 @@ NTTaskReader >> readWordFrom: aStream [
 NTTaskReader >> skipBlankLines [
 
 	[ index <= lines size and: [ (lines at: index) isAllSeparators ] ] whileTrue: [ index := index + 1 ]
+]
+
+{ #category : 'private - items' }
+NTTaskReader >> textOf: someLines [
+	"Answer free text lines as written, each ended by a line feed"
+
+	^ String streamContents: [ :stream |
+			  someLines do: [ :each |
+					  stream
+						  nextPutAll: each;
+						  nextPut: Character lf ] ]
 ]

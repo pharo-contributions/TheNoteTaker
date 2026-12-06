@@ -120,12 +120,12 @@ NTTasksPresenterTest >> testInvalidTextEditKeepsTheTask [
 	paper := self task: 'Paper' section: 'Research' lines: #( '- [ ] draft' ).
 	presenter := self presenter.
 	presenter selectTask: release.
-	presenter editor textPresenter text: 'not an item'.
+	presenter editor textPresenter text: '- [ ] b @due(2026'.
 
 	presenter selectTask: paper.
 
 	self assert: presenter editor model identicalTo: release.
-	self assert: presenter editor textPresenter text asString equals: 'not an item'.
+	self assert: presenter editor textPresenter text asString equals: '- [ ] b @due(2026'.
 	self assert: release items size equals: 1
 ]
 

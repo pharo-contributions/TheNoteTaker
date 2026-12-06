@@ -63,7 +63,7 @@ NTTaskEditorPresenterTest >> testCorrectingInvalidTextApplies [
 	editor := self editorOn: task.
 	editor showTextPage.
 	editor textPresenter text: (self text: '- [ ] a
-not an item
+- [ ] b @due(2026
 ').
 	editor showListPage.
 	editor showTextPage.
@@ -88,6 +88,30 @@ NTTaskEditorPresenterTest >> testEmptySectionRemovesSection [
 ]
 
 { #category : 'tests' }
+NTTaskEditorPresenterTest >> testFreeTextIsKeptAroundTheItems [
+
+	| task editor |
+	task := self newTask: 'Comp' section: 'Pharo' items: #(  ).
+	editor := self editorOn: task.
+	editor textPresenter text: '### Compleshion
+Some context.
+- pass on server
+- sketch the paper JOT
+Final remark.
+' withUnixLineEndings.
+	self assert: editor applyPendingText equals: #saved.
+	self assert: task title equals: 'Comp'.
+	self assert: (task items collect: [ :each | each title ] as: Array) equals: #( 'pass on server' 'sketch the paper JOT' ).
+	self assert: ((self fileOf: task) includesSubstring: 'Some context.').
+	self assert: editor textPresenter text asString equals: '### Compleshion
+Some context.
+- [ ] pass on server
+- [ ] sketch the paper JOT
+Final remark.
+' withUnixLineEndings
+]
+
+{ #category : 'tests' }
 NTTaskEditorPresenterTest >> testInvalidTextDoesNotChangeTask [
 
 	| task editor before |
@@ -96,7 +120,7 @@ NTTaskEditorPresenterTest >> testInvalidTextDoesNotChangeTask [
 	editor := self editorOn: task.
 	editor showTextPage.
 	editor textPresenter text: (self text: '- [ ] a
-not an item
+- [ ] b @due(2026
 ').
 	editor showListPage.
 	self assert: task items size equals: 1.
@@ -110,7 +134,7 @@ NTTaskEditorPresenterTest >> testInvalidTextIsNotApplied [
 	task := self newTask: 'Fix CI' section: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
 	editor textPresenter text: '- [ ] a
-not an item
+- [ ] b @due(2026
 '.
 	self assert: editor applyPendingText equals: #invalid.
 	self assert: (editor errorLabel label includesSubstring: 'Line 2').
@@ -125,12 +149,12 @@ NTTaskEditorPresenterTest >> testInvalidTextStaysOnTextPage [
 	editor := self editorOn: task.
 	editor showTextPage.
 	editor textPresenter text: (self text: '- [ ] a
-not an item
+- [ ] b @due(2026
 ').
 	editor showListPage.
 	self assert: editor isEditingText.
 	self assert: (editor errorLabel label includesSubstring: 'Line 2').
-	self assert: editor textPresenter selectionInterval equals: (9 to: 19)
+	self assert: editor textPresenter selectionInterval equals: (9 to: 25)
 ]
 
 { #category : 'tests' }
@@ -153,23 +177,6 @@ NTTaskEditorPresenterTest >> testListChangeRefreshesTheText [
 	self assert: editor textPresenter text asString equals: (NTTaskWriter writeItemsOf: task).
 	self assert: editor applyPendingText equals: #unchanged.
 	self assert: task items first isDone
-]
-
-{ #category : 'tests' }
-NTTaskEditorPresenterTest >> testMarkdownTextRenamesTheTaskAndAddsItems [
-
-	| task editor |
-	task := self newTask: 'Comp' section: 'Pharo' items: #(  ).
-	editor := self editorOn: task.
-	editor textPresenter text: '### Compleshion
-- pass on server
-- sketch the paper JOT'.
-	self assert: editor applyPendingText equals: #saved.
-	self assert: task title equals: 'Compleshion'.
-	self assert: editor titleInput text equals: 'Compleshion'.
-	self assert: task section equals: 'Pharo'.
-	self assert: (task items collect: [ :each | each title ]) asArray equals: #( 'pass on server' 'sketch the paper JOT' ).
-	self assert: editor textPresenter text asString equals: (NTTaskWriter writeItemsOf: task)
 ]
 
 { #category : 'tests' }

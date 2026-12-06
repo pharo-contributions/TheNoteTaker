@@ -50,6 +50,8 @@ See `NTTask class >> #examplePharoRelease`.
 - `items`: an OrderedCollection of `NTTaskItem`.
 - `otherMetadata`: an OrderedDictionary of metadata entries I do not interpret.
 - `fileReference`: my file, set by the repository, nil for a task never saved.
+
+`textAfter` is the free text written after the last item; the free text above an item belongs to it (`NTTaskItem>>#textBefore`). Removing an item keeps its free text in place.
 "
 Class {
 	#name : 'NTTask',
@@ -63,7 +65,8 @@ Class {
 		'lastModificationDate',
 		'items',
 		'otherMetadata',
-		'fileReference'
+		'fileReference',
+		'textAfter'
 	],
 	#category : 'TheNoteTaker-Tasks-Model',
 	#package : 'TheNoteTaker-Tasks',
@@ -262,6 +265,15 @@ NTTask >> items [
 	^ items
 ]
 
+{ #category : 'private' }
+NTTask >> join: aText with: anotherText [
+	"Answer the lines of aText followed by those of anotherText"
+
+	anotherText ifEmpty: [ ^ aText ].
+	(aText isEmpty or: [ aText last = Character lf ]) ifTrue: [ ^ aText , anotherText ].
+	^ aText , String lf , anotherText
+]
+
 { #category : 'accessing' }
 NTTask >> lastModificationDate [
 
@@ -314,8 +326,18 @@ NTTask >> printOn: aStream [
 
 { #category : 'items' }
 NTTask >> removeItem: anItem [
+	"Remove anItem; the free text above it stays in place, above the next item or at the end"
 
-	^ items remove: anItem
+	| index text |
+	index := items indexOf: anItem.
+	text := anItem textBefore.
+	items remove: anItem.
+	text ifNotEmpty: [
+			index <= items size
+				ifTrue: [ (items at: index) textBefore: (self join: text with: (items at: index) textBefore) ]
+				ifFalse: [ textAfter := self join: text with: self textAfter ] ].
+	anItem textBefore: ''.
+	^ anItem
 ]
 
 { #category : 'status' }
@@ -336,14 +358,16 @@ NTTask >> replaceContentsFrom: aTask [
 	creationDate := aTask creationDate ifNil: [ creationDate ].
 	lastModificationDate := aTask lastModificationDate ifNil: [ lastModificationDate ].
 	items := aTask items copy.
+	textAfter := aTask textAfter.
 	otherMetadata := aTask otherMetadata copy
 ]
 
 { #category : 'copying' }
 NTTask >> replaceItemsFrom: aTask [
-	"Take the items of aTask (typically read back from the Text tab, which hides the metadata), keeping my metadata, my identity and my file"
+	"Take the items and free text of aTask (typically read back from the Text tab, which hides the metadata), keeping my metadata, my identity and my file"
 
-	items := aTask items copy
+	items := aTask items copy.
+	textAfter := aTask textAfter
 ]
 
 { #category : 'accessing' }
@@ -377,6 +401,19 @@ NTTask >> status [
 NTTask >> status: aSymbol [
 
 	status := aSymbol asSymbol
+]
+
+{ #category : 'accessing' }
+NTTask >> textAfter [
+	"Answer the free text written after the last item of the file, '' when there is none"
+
+	^ textAfter ifNil: [ '' ]
+]
+
+{ #category : 'accessing' }
+NTTask >> textAfter: aString [
+
+	textAfter := aString
 ]
 
 { #category : 'accessing' }

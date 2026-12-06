@@ -108,17 +108,29 @@ NTTaskWriter >> newLine [
 NTTaskWriter >> write: aTask [
 	"Answer the text of the file of aTask."
 
+	| body |
 	stream := WriteStream on: String new.
 	self writeMetadataOf: aTask.
-	aTask items ifNotEmpty: [ :items |
+	body := self class writeItemsOf: aTask.
+	body ifNotEmpty: [
 			self newLine.
-			items do: [ :each | self writeItem: each ] ].
+			stream nextPutAll: body ].
 	^ stream contents
+]
+
+{ #category : 'private' }
+NTTaskWriter >> writeFreeText: aString [
+	"Write free text as it was read, each of its lines ended by a line feed"
+
+	aString ifEmpty: [ ^ self ].
+	stream nextPutAll: aString.
+	(aString last = Character lf or: [ aString last = Character cr ]) ifFalse: [ self newLine ]
 ]
 
 { #category : 'private' }
 NTTaskWriter >> writeItem: anItem [
 
+	self writeFreeText: anItem textBefore.
 	stream nextPutAll: (self itemLine: anItem).
 	self newLine.
 	anItem description lines do: [ :each |
@@ -130,10 +142,11 @@ NTTaskWriter >> writeItem: anItem [
 
 { #category : 'writing' }
 NTTaskWriter >> writeItemsOf: aTask [
-	"Answer the item lines of the file of aTask, with their descriptions, without the metadata block: what the Text tab shows"
+	"Answer the body of the file of aTask, without its metadata block: the items with their descriptions and the free text around them, as the Text tab shows it"
 
 	stream := WriteStream on: String new.
 	aTask items do: [ :each | self writeItem: each ].
+	self writeFreeText: aTask textAfter.
 	^ stream contents
 ]
 

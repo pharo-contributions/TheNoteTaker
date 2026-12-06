@@ -298,7 +298,7 @@ NTTaskRepositoryTest >> testTasksAreSortedByFileName [
 NTTaskRepositoryTest >> testUnreadableFileIsSkipped [
 
 	self
-		write: (self text: 'not a task
+		write: (self text: '- [ ] b @due(2026
 ')
 		to: '2026-11-07_bad.md'.
 	self
