@@ -50,6 +50,24 @@ NTTaskReaderTest >> testBulletIsWrittenAsACheckbox [
 		equals: (NTTaskWriter writeItemsOf: (NTTaskReader read: '- [ ] pass on server'))
 ]
 
+{ #category : 'tests' }
+NTTaskReaderTest >> testEmptyCheckboxIsAnOpenItem [
+
+	| task |
+	task := NTTaskReader read: '- [] pass on server'.
+	self assert: task items size equals: 1.
+	self deny: task items first isDone.
+	self assert: task items first title equals: 'pass on server'
+]
+
+{ #category : 'tests' }
+NTTaskReaderTest >> testEmptyCheckboxIsWrittenAsACheckbox [
+
+	self
+		assert: (NTTaskWriter writeItemsOf: (NTTaskReader read: '- [] pass on server'))
+		equals: (NTTaskWriter writeItemsOf: (NTTaskReader read: '- [ ] pass on server'))
+]
+
 { #category : 'tests - errors' }
 NTTaskReaderTest >> testEmptyTitleRaisesError [
 

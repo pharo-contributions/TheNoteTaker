@@ -51,7 +51,7 @@ See `NTTaskReader class >> #exampleReader`.
 ## Free text
 
 The body of a task is typed freely; only the lines starting with ""- "" are items:
-- `- [ ] title` and `- [x] title` are open and done items; a plain bullet, `- title`, is an open item, written back as `- [ ] title`;
+- `- [ ] title` and `- [x] title` are open and done items; `- [] title` is an open item, written back as `- [ ] title`; a plain bullet, `- title`, is an open item, written back as `- [ ] title`;
 - an indented line just below an item (or its description) is part of its description;
 - every other line (headings, notes, `* text`, `#tag` alone, blank lines) is free text, kept as written: given to the item below it (`NTTaskItem>>#textBefore`), or to the task after the last item (`NTTask>>#textAfter`). The blank lines starting and ending the body are dropped.
 Only an item line can be invalid, for instance a key without its closing parenthesis.
@@ -139,6 +139,23 @@ NTTaskReader >> atMetadata [
 	^ index <= lines size and: [ (lines at: index) trimBoth = '{' ]
 ]
 
+{ #category : 'private' }
+NTTaskReader >> checkboxEndIn: aString [
+	"Answer the index of the $] closing the checkbox that starts aString: '- [ ]', '- [x]', '- [X]' or '- []' (typed for an open item). Answer 0 when aString does not start with a checkbox followed by a separator or the end of the line."
+
+	| end |
+	(aString beginsWith: '- [') ifFalse: [ ^ 0 ].
+	end := (aString size >= 4 and: [ (aString at: 4) = $] ])
+		       ifTrue: [ 4 ]
+		       ifFalse: [
+				       (aString size >= 5 and: [ (' xX' includes: (aString at: 4)) and: [ (aString at: 5) = $] ] ])
+					       ifTrue: [ 5 ]
+					       ifFalse: [ ^ 0 ] ].
+	^ (aString size = end or: [ (aString at: end + 1) isSeparator ])
+		  ifTrue: [ end ]
+		  ifFalse: [ 0 ]
+]
+
 { #category : 'private - metadata' }
 NTTaskReader >> dateAndTimeFrom: aString [
 
@@ -178,9 +195,7 @@ NTTaskReader >> isBulletLine: aString [
 { #category : 'private - items' }
 NTTaskReader >> isItemLine: aString [
 
-	^ aString size >= 5 and: [
-			  (aString beginsWith: '- [') and: [
-				  (' xX' includes: (aString at: 4)) and: [ (aString at: 5) = $] and: [ aString size = 5 or: [ (aString at: 6) isSeparator ] ] ] ] ]
+	^ (self checkboxEndIn: aString) > 0
 ]
 
 { #category : 'private - metadata' }
@@ -235,14 +250,15 @@ NTTaskReader >> readAnnotationsFrom: aStream into: anItem on: aLine [
 
 { #category : 'reading' }
 NTTaskReader >> readItemLine: aString [
-	"Answer the item written on one checkbox line, such as '- [ ] Call Bob @due(2026-11-12) #admin', or on a plain bullet line, '- Call Bob', read as an open item."
+	"Answer the item written on one checkbox line, such as '- [ ] Call Bob @due(2026-11-12) #admin' or '- [] Call Bob', or on a plain bullet line, '- Call Bob', read as an open item."
 
-	| item stream |
+	| item stream end |
 	item := NTTaskItem new.
-	(self isItemLine: aString)
+	end := self checkboxEndIn: aString.
+	end > 0
 		ifTrue: [
-				item isDone: (aString at: 4) ~= Character space.
-				stream := (aString allButFirst: 5) trimBoth readStream ]
+				item isDone: (end = 5 and: [ (aString at: 4) ~= Character space ]).
+				stream := (aString allButFirst: end) trimBoth readStream ]
 		ifFalse: [
 				(self isBulletLine: aString) ifFalse: [ self errorOn: aString reason: 'item line "- [ ] title" or "- title" expected' ].
 				stream := (aString allButFirst: 2) trimBoth readStream ].
