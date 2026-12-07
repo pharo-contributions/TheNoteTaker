@@ -54,7 +54,6 @@ Class {
 	#name : 'NTTasksPresenter',
 	#superclass : 'SpPresenterWithModel',
 	#instVars : [
-		'toolbar',
 		'viewsLabel',
 		'viewsList',
 		'taskTree',
@@ -69,7 +68,8 @@ Class {
 		'deleteViewButton',
 		'deleteTaskButton',
 		'reloadButton',
-		'headerHolder'
+		'headerHolder',
+		'notesButton'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -133,9 +133,10 @@ NTTasksPresenter >> connectPresenters [
 NTTasksPresenter >> defaultLayout [
 
 	^ SpBoxLayout newTopToBottom
+		  spacing: 4;
 		  add: (SpBoxLayout newLeftToRight
 				   spacing: 4;
-				   add: toolbar expand: false;
+				   add: notesButton width: 28;
 				   add: headerHolder;
 				   yourself)
 		  expand: false;
@@ -146,10 +147,17 @@ NTTasksPresenter >> defaultLayout [
 						    add: 'Task lists' expand: false;
 						    add: taskTree;
 						    add: searchInput expand: false;
-						    add: (self smallButtonsRow: { deleteTaskButton. reloadButton }) expand: false;
+						    add: (self smallButtonsRow: {
+										     deleteTaskButton.
+										     reloadButton })
+						    expand: false;
 						    add: viewsLabel expand: false;
 						    add: viewsList height: 140;
-						    add: (self smallButtonsRow: { newViewButton. editViewButton. deleteViewButton }) expand: false;
+						    add: (self smallButtonsRow: {
+										     newViewButton.
+										     editViewButton.
+										     deleteViewButton })
+						    expand: false;
 						    yourself);
 				   add: detailLayout;
 				   yourself);
@@ -237,7 +245,8 @@ NTTasksPresenter >> headerHolder [
 { #category : 'initialization' }
 NTTasksPresenter >> initializePresenters [
 
-	toolbar := self newTasksToolbar.
+	"the switch to the notes is a small icon button, as the switch to the tasks in the notes pane: the top row stays as low"
+	notesButton := self viewButtonIcon: #page help: 'Switch to notes' action: [ notesBlock ifNotNil: [ notesBlock value ] ].
 	viewsLabel := self newLabel.
 	viewsList := self newList
 		             display: [ :view | self displayStringOfView: view ];
@@ -318,22 +327,16 @@ NTTasksPresenter >> newTaskTitled: aString [
 	^ task
 ]
 
-{ #category : 'initialization' }
-NTTasksPresenter >> newTasksToolbar [
-
-	^ self newToolbar
-		  add: (self newToolbarButton
-				   icon: (self iconNamed: #page);
-				   help: 'Switch to notes';
-				   action: [ notesBlock ifNotNil: [ notesBlock value ] ];
-				   yourself);
-		  yourself
-]
-
 { #category : 'accessing' }
 NTTasksPresenter >> newViewButton [
 
 	^ newViewButton
+]
+
+{ #category : 'accessing' }
+NTTasksPresenter >> notesButton [
+
+	^ notesButton
 ]
 
 { #category : 'tree' }
@@ -597,16 +600,6 @@ NTTasksPresenter >> toggleAbandonSelectedTask [
 	self selectedTask ifNil: [ ^ self ].
 	editor model == self selectedTask ifFalse: [ editor model: self selectedTask ].
 	editor toggleAbandon
-]
-
-{ #category : 'initialization' }
-NTTasksPresenter >> toolbarButton: aLabel icon: anIconName action: aBlock [
-
-	^ self newToolbarButton
-		  label: aLabel;
-		  icon: (self iconNamed: anIconName);
-		  action: aBlock;
-		  yourself
 ]
 
 { #category : 'updating' }

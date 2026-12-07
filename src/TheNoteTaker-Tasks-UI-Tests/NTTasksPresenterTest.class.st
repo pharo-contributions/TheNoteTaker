@@ -260,14 +260,14 @@ NTTasksPresenterTest >> testNoClosedProjectWithoutClosedTasks [
 { #category : 'tests' }
 NTTasksPresenterTest >> testNotesButtonIsFirstAndRunsTheBlock [
 
-	| presenter asked button |
+	| presenter asked row |
 	presenter := self presenter.
 	asked := false.
 	presenter whenNotesRequestedDo: [ asked := true ].
-	button := (presenter instVarNamed: 'toolbar') items first.
-	self assert: button label isNil.
-	self assert: button help equals: 'Switch to notes'.
-	button performAction.
+	row := presenter layout children first.
+	self assert: row children first identicalTo: presenter notesButton.
+	self assert: presenter notesButton help equals: 'Switch to notes'.
+	presenter notesButton performAction.
 	self assert: asked
 ]
 
