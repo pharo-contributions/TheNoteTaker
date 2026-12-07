@@ -114,6 +114,7 @@ NTTasksPresenter >> connectPresenters [
 			isApplyingText == true ifFalse: [
 					self refreshKeeping: task.
 					self refreshViews ] ].
+	editor whenNewListRequestedDo: [ self startNewTask ].
 	viewPresenter whenTaskRequestedDo: [ :task | self selectTask: task ].
 	viewPresenter whenItemsChangedDo: [
 			editor refreshText.

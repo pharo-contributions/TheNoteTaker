@@ -148,9 +148,12 @@ NTTasksPresenterTest >> testNewListKeepsTheSelectedList [
 	first := self newTask: 'First' project: 'Pharo' items: #( 'a' ).
 	presenter := self presenter.
 	presenter selectTask: first.
+	presenter editor newListButton performAction.
+	self assert: presenter editor model isNil.
+	self assert: presenter selectedTask isNil.
 	presenter editor titleInput text: 'Second'.
 	presenter editor projectInput text: 'Research'.
-	presenter editor newListButton performAction.
+	presenter editor save.
 	self assert: first title equals: 'First'.
 	self assert: first project equals: 'Pharo'.
 	self assert: first items size equals: 1.
@@ -158,17 +161,6 @@ NTTasksPresenterTest >> testNewListKeepsTheSelectedList [
 	self assert: second project equals: 'Research'.
 	self assert: second items isEmpty.
 	self assert: presenter selectedTask identicalTo: second
-]
-
-{ #category : 'tests - new layout' }
-NTTasksPresenterTest >> testNewListNeedsAName [
-
-	| presenter count |
-	presenter := self presenter.
-	count := repository tasks size.
-	presenter editor newListButton performAction.
-	self assert: repository tasks size equals: count.
-	self assert: (presenter editor errorLabel label includesSubstring: 'name')
 ]
 
 { #category : 'tests - new layout' }
@@ -180,9 +172,9 @@ NTTasksPresenterTest >> testNewListSavesTheTextOfTheSelectedList [
 	presenter selectTask: first.
 	presenter editor textPresenter text: '- a
 - b'.
-	presenter editor titleInput text: 'Second'.
 	presenter editor newListButton performAction.
-	self assert: first items size equals: 2
+	self assert: first items size equals: 2.
+	self assert: presenter editor model isNil
 ]
 
 { #category : 'tests - new layout' }
@@ -190,8 +182,9 @@ NTTasksPresenterTest >> testNewListWithoutProjectIsUnsorted [
 
 	| presenter task |
 	presenter := self presenter.
-	presenter editor titleInput text: 'Groceries'.
 	presenter editor newListButton performAction.
+	presenter editor titleInput text: 'Groceries'.
+	presenter editor save.
 	task := repository taskWithId: 'Groceries'.
 	self assert: task project isNil.
 	self assert: (presenter childrenOf: NTTask unsortedProjectName) asArray equals: { task }
