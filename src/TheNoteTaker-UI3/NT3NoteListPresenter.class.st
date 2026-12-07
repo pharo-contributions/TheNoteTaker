@@ -61,7 +61,8 @@ Class {
 		'currentNote',
 		'tagsButton',
 		'settingsButton',
-		'tagManagerButton'
+		'tagManagerButton',
+		'saveButton'
 	],
 	#category : 'TheNoteTaker-UI3',
 	#package : 'TheNoteTaker-UI3'
@@ -163,6 +164,11 @@ NT3NoteListPresenter >> defaultLayout [
 		           spacing: 2;
 		           yourself.
 	modeButtons do: [ :each | buttons add: each expand: false ].
+	"Save in the middle, between the list modes and the tag buttons"
+	buttons add: (SpBoxLayout newLeftToRight
+			 hAlignCenter;
+			 add: saveButton expand: false;
+			 yourself).
 	{
 		tagManagerButton.
 		settingsButton } do: [ :each |
@@ -218,6 +224,12 @@ NT3NoteListPresenter >> initializePresenters [
 		                  icon: (self iconNamed: #smallConfiguration);
 		                  help: 'Settings';
 		                  yourself.
+	saveButton := self newButton
+		              label: 'Save';
+		              icon: (self iconNamed: #smallSave);
+		              help: 'Save the edited notes (Cmd+S)';
+		              action: [ self application saveAll ];
+		              yourself.
 	tagsButton := self newToggleButton
 		              label: '#';
 		              help: 'Show tags';
@@ -358,6 +370,12 @@ NT3NoteListPresenter >> refresh [
 	currentNote := hiddenNote ifNil: [ selected ] ifNotNil: [ nil ].
 	self showEntries: entries selecting: kept.
 	currentNote == previous ifFalse: [ self announceSelectedNote ]
+]
+
+{ #category : 'accessing' }
+NT3NoteListPresenter >> saveButton [
+
+	^ saveButton
 ]
 
 { #category : 'selection' }
