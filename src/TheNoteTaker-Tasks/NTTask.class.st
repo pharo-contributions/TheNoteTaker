@@ -401,22 +401,6 @@ NTTask >> reopen [
 ]
 
 { #category : 'copying' }
-NTTask >> replaceContentsFrom: aTask [
-	"Take the contents of aTask (typically read back from the Text tab), keeping my identity and my file."
-
-	title := aTask title.
-	id := aTask id.
-	project := aTask project.
-	status := aTask status.
-	finishedDate := aTask finishedDate.
-	creationDate := aTask creationDate ifNil: [ creationDate ].
-	lastModificationDate := aTask lastModificationDate ifNil: [ lastModificationDate ].
-	items := aTask items copy.
-	textAfter := aTask textAfter.
-	otherMetadata := aTask otherMetadata copy
-]
-
-{ #category : 'copying' }
 NTTask >> replaceItemsFrom: aTask [
 	"Take the items and free text of aTask (typically read back from the Text tab, which hides the metadata), keeping my metadata, my identity and my file"
 
