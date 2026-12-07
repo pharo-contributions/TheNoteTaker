@@ -112,6 +112,16 @@ NTTasksPresenterTest >> testEditViewFromForm [
 ]
 
 { #category : 'tests' }
+NTTasksPresenterTest >> testEditorHeaderIsInTheTopRowOnlyWithTheEditor [
+
+	| presenter |
+	presenter := self presenter.
+	self denyEmpty: presenter headerHolder children.
+	presenter viewsList selectIndex: 1.
+	self assertEmpty: presenter headerHolder children
+]
+
+{ #category : 'tests' }
 NTTasksPresenterTest >> testEditorSaveRefreshesTreeAndKeepsSelection [
 
 	| presenter ci |
@@ -148,9 +158,12 @@ NTTasksPresenterTest >> testNewListKeepsTheSelectedList [
 	first := self newTask: 'First' project: 'Pharo' items: #( 'a' ).
 	presenter := self presenter.
 	presenter selectTask: first.
+	presenter editor newListButton performAction.
+	self assert: presenter editor model isNil.
+	self assert: presenter selectedTask isNil.
 	presenter editor titleInput text: 'Second'.
 	presenter editor projectInput text: 'Research'.
-	presenter editor newListButton performAction.
+	presenter editor save.
 	self assert: first title equals: 'First'.
 	self assert: first project equals: 'Pharo'.
 	self assert: first items size equals: 1.
@@ -158,17 +171,6 @@ NTTasksPresenterTest >> testNewListKeepsTheSelectedList [
 	self assert: second project equals: 'Research'.
 	self assert: second items isEmpty.
 	self assert: presenter selectedTask identicalTo: second
-]
-
-{ #category : 'tests - new layout' }
-NTTasksPresenterTest >> testNewListNeedsAName [
-
-	| presenter count |
-	presenter := self presenter.
-	count := repository tasks size.
-	presenter editor newListButton performAction.
-	self assert: repository tasks size equals: count.
-	self assert: (presenter editor errorLabel label includesSubstring: 'name')
 ]
 
 { #category : 'tests - new layout' }
@@ -180,9 +182,9 @@ NTTasksPresenterTest >> testNewListSavesTheTextOfTheSelectedList [
 	presenter selectTask: first.
 	presenter editor textPresenter text: '- a
 - b'.
-	presenter editor titleInput text: 'Second'.
 	presenter editor newListButton performAction.
-	self assert: first items size equals: 2
+	self assert: first items size equals: 2.
+	self assert: presenter editor model isNil
 ]
 
 { #category : 'tests - new layout' }
@@ -190,8 +192,9 @@ NTTasksPresenterTest >> testNewListWithoutProjectIsUnsorted [
 
 	| presenter task |
 	presenter := self presenter.
-	presenter editor titleInput text: 'Groceries'.
 	presenter editor newListButton performAction.
+	presenter editor titleInput text: 'Groceries'.
+	presenter editor save.
 	task := repository taskWithId: 'Groceries'.
 	self assert: task project isNil.
 	self assert: (presenter childrenOf: NTTask unsortedProjectName) asArray equals: { task }
@@ -254,16 +257,17 @@ NTTasksPresenterTest >> testNoClosedProjectWithoutClosedTasks [
 	self assert: presenter roots asArray equals: #( 'Pharo' )
 ]
 
-{ #category : 'tests - new layout' }
+{ #category : 'tests' }
 NTTasksPresenterTest >> testNotesButtonIsFirstAndRunsTheBlock [
 
-	| presenter asked button |
+	| presenter asked row |
 	presenter := self presenter.
 	asked := false.
 	presenter whenNotesRequestedDo: [ asked := true ].
-	button := (presenter instVarNamed: 'toolbar') items first.
-	self assert: button label equals: 'Notes'.
-	button performAction.
+	row := presenter layout children first.
+	self assert: row children first identicalTo: presenter notesButton.
+	self assert: presenter notesButton help equals: 'Switch to notes'.
+	presenter notesButton performAction.
 	self assert: asked
 ]
 
@@ -446,6 +450,18 @@ NTTasksPresenterTest >> testSelectingAnotherTaskAppliesTheTextEdit [
 	self assert: (release fileReference contents includesSubstring: '- [ ] slides')
 ]
 
+{ #category : 'tests' }
+NTTasksPresenterTest >> testTaskListButtonsAreBelowTheSearch [
+
+	| presenter children row |
+	presenter := self presenter.
+	children := presenter layout children second children first children.
+	row := children at: (children indexOf: presenter searchInput) + 1.
+	self assert: row children asArray equals: {
+			presenter deleteTaskButton.
+			presenter reloadButton }
+]
+
 { #category : 'tests - views' }
 NTTasksPresenterTest >> testTaskSavedRefreshesCounts [
 
@@ -487,6 +503,19 @@ NTTasksPresenterTest >> testUnreadableViewsFileIsReported [
 	repository reload.
 	presenter := self presenter.
 	self assert: presenter viewsLabel label equals: 'Views (views.tasks.md not read: a view has no name)'
+]
+
+{ #category : 'tests' }
+NTTasksPresenterTest >> testViewsAreBelowTheTaskListsSearch [
+	"The views and their buttons come after the task lists and their search, as the buttons below the notes list"
+
+	| presenter children |
+	presenter := self presenter.
+	children := presenter layout children second children first children.
+	self assert: (children indexOf: presenter viewsList) > (children indexOf: presenter searchInput).
+	self
+		assert: (children last children collect: [ :each | each help ]) asArray
+		equals: #( 'New view' 'Edit the selected view' 'Delete the selected view' )
 ]
 
 { #category : 'tests - views' }

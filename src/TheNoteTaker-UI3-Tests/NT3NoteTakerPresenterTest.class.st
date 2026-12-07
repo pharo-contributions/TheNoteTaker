@@ -300,6 +300,26 @@ NT3NoteTakerPresenterTest >> testOpeningATaskLinkShowsTheTaskList [
 ]
 
 { #category : 'tests' }
+NT3NoteTakerPresenterTest >> testSaveButtonSavesTheEditedNote [
+
+	self selectNote: groceries.
+	presenter editor textEditor text: 'Groceries!'.
+	presenter noteList saveButton click.
+	self deny: (application isUnsaved: groceries).
+	self deny: (presenter noteList isUnsaved: groceries)
+]
+
+{ #category : 'tests' }
+NT3NoteTakerPresenterTest >> testSaveNotesSavesTheEditedNote [
+
+	self selectNote: groceries.
+	presenter editor textEditor text: 'Groceries!'.
+	presenter saveNotes.
+	self deny: (application isUnsaved: groceries).
+	self deny: (presenter noteList isUnsaved: groceries)
+]
+
+{ #category : 'tests' }
 NT3NoteTakerPresenterTest >> testSavedNoteMovesToTheTop [
 
 	self selectNote: old.
@@ -366,15 +386,24 @@ NT3NoteTakerPresenterTest >> testSelectingAnotherNoteSavesTheEditedOne [
 	self assert: groceries fileReferenceContents equals: 'Groceries and more'
 ]
 
-{ #category : 'tests - tasks' }
+{ #category : 'tests' }
 NT3NoteTakerPresenterTest >> testShowsTheNotesFirst [
 
 	self deny: presenter isShowingTasks.
 	self assert: presenter tasksPane isNil.
-	self assert: presenter switchButton help equals: 'Show the tasks'
+	self assert: presenter switchButton help equals: 'Switch to tasks'
 ]
 
-{ #category : 'tests - tasks' }
+{ #category : 'tests' }
+NT3NoteTakerPresenterTest >> testSwitchButtonComesFirst [
+	"The switch to the tasks is at the top left, where the tasks pane has its Notes button"
+
+	| row |
+	row := presenter notesPane layout children first.
+	self assert: row children first identicalTo: presenter switchButton
+]
+
+{ #category : 'tests' }
 NT3NoteTakerPresenterTest >> testSwitchShowsTheTasks [
 
 	self useDemoTasks.
@@ -382,7 +411,6 @@ NT3NoteTakerPresenterTest >> testSwitchShowsTheTasks [
 
 	self assert: presenter isShowingTasks.
 	self assert: presenter tasksPane model identicalTo: application tasksRepository.
-	self assert: presenter switchButton help equals: 'Show the notes'
 ]
 
 { #category : 'tests - tasks' }
@@ -398,7 +426,7 @@ NT3NoteTakerPresenterTest >> testSwitchToTasksSavesTheEditedNotes [
 	self deny: (application isUnsaved: old)
 ]
 
-{ #category : 'tests - tasks' }
+{ #category : 'tests' }
 NT3NoteTakerPresenterTest >> testSwitchTwiceShowsTheNotesAgain [
 
 	self useDemoTasks.
@@ -407,7 +435,7 @@ NT3NoteTakerPresenterTest >> testSwitchTwiceShowsTheNotesAgain [
 		switchPane.
 
 	self deny: presenter isShowingTasks.
-	self assert: presenter switchButton help equals: 'Show the tasks'
+	self assert: presenter switchButton help equals: 'Switch to tasks'
 ]
 
 { #category : 'tests - tasks' }

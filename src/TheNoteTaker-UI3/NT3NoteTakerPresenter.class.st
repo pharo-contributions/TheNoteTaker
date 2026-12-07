@@ -91,10 +91,15 @@ NT3NoteTakerPresenter >> clearSearch [
 
 { #category : 'initialization' }
 NT3NoteTakerPresenter >> connectFocus [
-	"Cmd+F goes back to the search bar from anywhere; Tab goes from the search bar to the list, the tag bar and the editor"
+	"Cmd+F goes back to the search bar from anywhere; Cmd+S saves the edited notes from the list and the tag bar too (the editor saves on Cmd+S itself); Tab goes from the search bar to the list, the tag bar and the editor"
 
-	{ noteList noteList. noteList tagSearchInput. editor textEditor } do: [ :each |
-		self on: each key: $f actionModifier do: [ self focusSearch ] ].
+	{
+		noteList noteList.
+		noteList tagSearchInput.
+		editor textEditor } do: [ :each | self on: each key: $f actionModifier do: [ self focusSearch ] ].
+	{
+		noteList noteList.
+		noteList tagSearchInput } do: [ :each | self on: each key: $s actionModifier do: [ self saveNotes ] ].
 	self focusOrder
 		removeAll;
 		add: searchInput;
@@ -107,6 +112,7 @@ NT3NoteTakerPresenter >> connectFocus [
 NT3NoteTakerPresenter >> connectPanes [
 
 	noteList whenNoteSelectedDo: [ :note | self noteSelected: note ].
+	noteList saveButton action: [ self saveNotes ].
 	"deferred, so that the key press that activated the row is not typed into the editor"
 	noteList noteList whenActivatedDo: [ :selection | self defer: [ editor textEditor takeKeyboardFocus ] ].
 	editor whenNoteEditedDo: [ :note | self noteEdited: note ].
@@ -210,17 +216,17 @@ NT3NoteTakerPresenter >> initializePresenters [
 	editor := self instantiate: NT3NoteEditorPresenter.
 	editor whenTaskLinkOpenedDo: [ :task | self showTaskList: task ].
 	notesPane := self newPresenter.
-	"the notes pane holds the search row: the tasks pane, shown instead, has its own search and a Notes button"
+	"the notes pane holds the search row: the tasks pane, shown instead, has its own search and a Notes button. The switch button comes first, at the place of the Notes button of the tasks pane, so that switching is always done at the top left"
 	notesPane layout: (SpBoxLayout newTopToBottom
 			 spacing: 4;
 			 add: (SpBoxLayout newLeftToRight
 					  spacing: 4;
-					  add: searchInput;
-					  add: folderButton withConstraints: [ :constraints |
+					  add: switchButton withConstraints: [ :constraints |
 							  constraints
 								  expand: false;
 								  width: 28 ];
-					  add: switchButton withConstraints: [ :constraints |
+					  add: searchInput;
+					  add: folderButton withConstraints: [ :constraints |
 							  constraints
 								  expand: false;
 								  width: 28 ];
@@ -352,6 +358,16 @@ NT3NoteTakerPresenter >> presentersInFocusOrder [
 	^ super presentersInFocusOrder
 ]
 
+{ #category : 'actions' }
+NT3NoteTakerPresenter >> saveNotes [
+	"Save the edited notes at once (Cmd+S in the list of notes and its tag bar, as in the editor) and show them as saved"
+
+	self application saveAll.
+	listedState := self listedStateOf: editor note.
+	noteList refresh.
+	editor updateInfo
+]
+
 { #category : 'accessing' }
 NT3NoteTakerPresenter >> searchInput [
 
@@ -451,20 +467,14 @@ NT3NoteTakerPresenter >> textQuery [
 	^ NT3TextQuery text: self searchText
 ]
 
-{ #category : 'updating' }
+{ #category : 'private' }
 NT3NoteTakerPresenter >> updateButtons [
-	"The switch button shows where it goes; the search bar searches the notes only"
+	"The switch button, in the notes pane only, goes to the tasks; the folder button opens the folder of what is shown"
 
-	| tasks |
-	tasks := self isShowingTasks.
 	switchButton
-		icon: (self iconNamed: (tasks
-						  ifTrue: [ #page ]
-						  ifFalse: [ #checkedBox ]));
-		help: (tasks
-				 ifTrue: [ 'Show the notes' ]
-				 ifFalse: [ 'Show the tasks' ]).
-	folderButton help: (tasks
+		icon: (self iconNamed: #checkedBox);
+		help: 'Switch to tasks'.
+	folderButton help: (self isShowingTasks
 			 ifTrue: [ 'Open the tasks folder in the file browser' ]
 			 ifFalse: [ 'Open the notes folder in the file browser' ])
 ]

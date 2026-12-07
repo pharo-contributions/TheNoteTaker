@@ -29,18 +29,6 @@ NTTaskEditorPresenterTest >> testApplyProjectSaves [
 ]
 
 { #category : 'tests' }
-NTTaskEditorPresenterTest >> testApplyTitleSaves [
-
-	| task editor |
-	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
-	editor := self editorOn: task.
-	editor titleInput text: 'Fix the CI'.
-	editor applyTitle.
-	self assert: task title equals: 'Fix the CI'.
-	self assert: ((self fileOf: task) includesSubstring: '"title" : "Fix the CI"')
-]
-
-{ #category : 'tests' }
 NTTaskEditorPresenterTest >> testChangingTaskShowsTextPage [
 
 	| task other editor |
@@ -215,6 +203,28 @@ NTTaskEditorPresenterTest >> testListChangeRefreshesTheText [
 ]
 
 { #category : 'tests' }
+NTTaskEditorPresenterTest >> testNameIsEditableForANewList [
+
+	| editor |
+	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' )).
+	editor newListButton performAction.
+	self assert: editor model isNil.
+	self assert: editor titleInput isEditable.
+	self deny: editor renameButton isEnabled.
+	self assert: (editor modeLabel label includesSubstring: 'New task list')
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testNameIsReadOnlyForAShownList [
+
+	| editor |
+	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' )).
+	self deny: editor titleInput isEditable.
+	self assert: editor renameButton isEnabled.
+	self assert: editor modeLabel label isEmpty
+]
+
+{ #category : 'tests' }
 NTTaskEditorPresenterTest >> testProjectCompletionProposesExistingProjects [
 
 	| task editor |
@@ -225,6 +235,18 @@ NTTaskEditorPresenterTest >> testProjectCompletionProposesExistingProjects [
 	self assert: (editor projectsMatching: '') asArray equals: #( 'Pharo' 'Research' ).
 	self assert: (editor projectsMatching: 'res') asArray equals: #( 'Research' ).
 	self assert: (editor projectsMatching: 'HAR') asArray equals: #( 'Pharo' )
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testRenameToSaves [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	editor renameTo: 'Fix the CI'.
+	self assert: task title equals: 'Fix the CI'.
+	self assert: editor titleInput text equals: 'Fix the CI'.
+	self assert: ((self fileOf: task) includesSubstring: '"title" : "Fix the CI"')
 ]
 
 { #category : 'tests' }
@@ -239,6 +261,17 @@ NTTaskEditorPresenterTest >> testReopenFinishedTaskIsNotPossible [
 ]
 
 { #category : 'tests' }
+NTTaskEditorPresenterTest >> testSaveDoesNotRename [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	editor titleInput text: 'Other'.
+	editor save.
+	self assert: task title equals: 'Fix CI'
+]
+
+{ #category : 'tests' }
 NTTaskEditorPresenterTest >> testSavedBlockIsCalled [
 
 	| task editor saved |
@@ -246,8 +279,7 @@ NTTaskEditorPresenterTest >> testSavedBlockIsCalled [
 	editor := self editorOn: task.
 	saved := nil.
 	editor whenTaskSavedDo: [ :each | saved := each ].
-	editor titleInput text: 'Fix the CI'.
-	editor applyTitle.
+	editor renameTo: 'Fix the CI'.
 	self assert: saved equals: task
 ]
 
