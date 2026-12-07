@@ -63,7 +63,10 @@ Class {
 		'detailLayout',
 		'isApplyingText',
 		'searchInput',
-		'notesBlock'
+		'notesBlock',
+		'newViewButton',
+		'editViewButton',
+		'deleteViewButton'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -126,17 +129,27 @@ NTTasksPresenter >> connectPresenters [
 { #category : 'layout' }
 NTTasksPresenter >> defaultLayout [
 
+	| viewButtons |
+	viewButtons := SpBoxLayout newLeftToRight
+		               spacing: 2;
+		               yourself.
+	{ newViewButton. editViewButton. deleteViewButton } do: [ :each |
+		viewButtons add: each withConstraints: [ :constraints |
+			constraints
+				expand: false;
+				width: 24 ] ].
 	^ SpBoxLayout newTopToBottom
 		  add: toolbar expand: false;
 		  add: (SpPanedLayout newLeftToRight
 				   positionOfSlider: 30 percent;
 				   add: (SpBoxLayout newTopToBottom
 						    spacing: 4;
-						    add: viewsLabel expand: false;
-						    add: viewsList height: 140;
 						    add: 'Task lists' expand: false;
 						    add: taskTree;
 						    add: searchInput expand: false;
+						    add: viewsLabel expand: false;
+						    add: viewsList height: 140;
+						    add: viewButtons expand: false;
 						    yourself);
 				   add: detailLayout;
 				   yourself);
@@ -161,6 +174,12 @@ NTTasksPresenter >> deleteSelectedView [
 			viewsList unselectAll.
 			self refreshViews.
 			self showDetail: editor ]
+]
+
+{ #category : 'accessing' }
+NTTasksPresenter >> deleteViewButton [
+
+	^ deleteViewButton
 ]
 
 { #category : 'accessing' }
@@ -192,6 +211,12 @@ NTTasksPresenter >> displayStringOfView: aView [
 ]
 
 { #category : 'accessing' }
+NTTasksPresenter >> editViewButton [
+
+	^ editViewButton
+]
+
+{ #category : 'accessing' }
 NTTasksPresenter >> editor [
 
 	^ editor
@@ -210,6 +235,10 @@ NTTasksPresenter >> initializePresenters [
 		            display: [ :node | self displayStringOf: node ];
 		            actions: self taskListActions;
 		            yourself.
+	"small icon buttons below the views, like the buttons below the notes list"
+	newViewButton := self viewButtonIcon: #add help: 'New view' action: [ self requestNewView ].
+	editViewButton := self viewButtonIcon: #edit help: 'Edit the selected view' action: [ self requestEditSelectedView ].
+	deleteViewButton := self viewButtonIcon: #remove help: 'Delete the selected view' action: [ self requestDeleteSelectedView ].
 	searchInput := self newSearchInput
 		               placeholder: 'Search the task lists';
 		               yourself.
@@ -217,11 +246,11 @@ NTTasksPresenter >> initializePresenters [
 	"the first model: of a presenter without model does not update it: give it one, so that each task selected is shown"
 	editor model: nil.
 	viewPresenter := self instantiate: NTItemViewPresenter.
-	"Tab goes through the views, the task lists, then the editor (title, project, text)"
+	"Tab goes through the task lists, their search, the views, then the editor (title, project, text)"
 	self focusOrder
-		add: viewsList;
 		add: taskTree;
 		add: searchInput;
+		add: viewsList;
 		add: editor.
 	detailLayout := SpBoxLayout newTopToBottom
 		                add: editor;
@@ -277,10 +306,13 @@ NTTasksPresenter >> newTasksToolbar [
 		  add: (self toolbarButton: 'Notes' icon: #page action: [ notesBlock ifNotNil: [ notesBlock value ] ]);
 		  add: (self toolbarButton: 'Delete task list' icon: #remove action: [ self requestDeleteSelectedTask ]);
 		  add: (self toolbarButton: 'Reload' icon: #refresh action: [ self reload ]);
-		  add: (self toolbarButton: 'New view' icon: #add action: [ self requestNewView ]);
-		  add: (self toolbarButton: 'Edit view' icon: #edit action: [ self requestEditSelectedView ]);
-		  add: (self toolbarButton: 'Delete view' icon: #remove action: [ self requestDeleteSelectedView ]);
 		  yourself
+]
+
+{ #category : 'accessing' }
+NTTasksPresenter >> newViewButton [
+
+	^ newViewButton
 ]
 
 { #category : 'tree' }
@@ -547,6 +579,17 @@ NTTasksPresenter >> viewAccepted: aView [
 	self refreshViews.
 	self selectView: aView.
 	viewPresenter refresh
+]
+
+{ #category : 'initialization' }
+NTTasksPresenter >> viewButtonIcon: anIconName help: aString action: aBlock [
+	"Answer a small icon button for the bar below the views"
+
+	^ self newButton
+		  icon: (self iconNamed: anIconName);
+		  help: aString;
+		  action: aBlock;
+		  yourself
 ]
 
 { #category : 'views' }

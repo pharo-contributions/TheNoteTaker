@@ -482,6 +482,19 @@ NTTasksPresenterTest >> testUnreadableViewsFileIsReported [
 	self assert: presenter viewsLabel label equals: 'Views (views.tasks.md not read: a view has no name)'
 ]
 
+{ #category : 'tests' }
+NTTasksPresenterTest >> testViewsAreBelowTheTaskListsSearch [
+	"The views and their buttons come after the task lists and their search, as the buttons below the notes list"
+
+	| presenter children |
+	presenter := self presenter.
+	children := presenter layout children second children first children.
+	self assert: (children indexOf: presenter viewsList) > (children indexOf: presenter searchInput).
+	self
+		assert: (children last children collect: [ :each | each help ]) asArray
+		equals: #( 'New view' 'Edit the selected view' 'Delete the selected view' )
+]
+
 { #category : 'tests - views' }
 NTTasksPresenterTest >> testViewsLabel [
 
