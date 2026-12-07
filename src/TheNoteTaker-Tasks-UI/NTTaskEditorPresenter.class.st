@@ -72,7 +72,8 @@ Class {
 		'newListButton',
 		'renameButton',
 		'modeLabel',
-		'newListBlock'
+		'newListBlock',
+		'isHeaderOutside'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -146,6 +147,14 @@ NTTaskEditorPresenter >> applyProject [
 ]
 
 { #category : 'initialization' }
+NTTaskEditorPresenter >> beHeaderOutside [
+	"My owner shows my headerLayout itself, in its top row: I leave it out of my layout"
+
+	isHeaderOutside := true.
+	self layout: self defaultLayout
+]
+
+{ #category : 'initialization' }
 NTTaskEditorPresenter >> connectPresenters [
 
 	projectInput whenSubmitDo: [ :text | self applyProject ].
@@ -182,20 +191,12 @@ NTTaskEditorPresenter >> createTaskFromFields [
 { #category : 'layout' }
 NTTaskEditorPresenter >> defaultLayout [
 
-	^ SpBoxLayout newTopToBottom
-		  spacing: 4;
-		  add: (SpBoxLayout newLeftToRight
-				   spacing: 4;
-				   add: newListButton expand: false;
-				   add: titleInput;
-				   add: renameButton width: 30;
-				   add: 'Project' expand: false;
-				   add: projectInput width: 150;
-				   add: 'Id' expand: false;
-				   add: idInput width: 150;
-				   add: statusLabel width: 80;
-				   yourself)
-		  expand: false;
+	| column |
+	column := SpBoxLayout newTopToBottom
+		          spacing: 4;
+		          yourself.
+	isHeaderOutside == true ifFalse: [ column add: self headerLayout expand: false ].
+	^ column
 		  add: modeLabel expand: false;
 		  add: keysHintLabel expand: false;
 		  add: notebook;
@@ -227,6 +228,23 @@ NTTaskEditorPresenter >> hasPendingText [
 	"Answer whether the text of the Text tab was edited since it was shown"
 
 	^ isShowingText and: [ self model isNotNil and: [ textPresenter text asString ~= shownText ] ]
+]
+
+{ #category : 'layout' }
+NTTaskEditorPresenter >> headerLayout [
+	"Answer the row of New list, the name, Rename, the project, the id and the status. My owner can show it outside of me: see beHeaderOutside"
+
+	^ SpBoxLayout newLeftToRight
+		  spacing: 4;
+		  add: newListButton expand: false;
+		  add: titleInput;
+		  add: renameButton width: 30;
+		  add: 'Project' expand: false;
+		  add: projectInput width: 150;
+		  add: 'Id' expand: false;
+		  add: idInput width: 150;
+		  add: statusLabel width: 80;
+		  yourself
 ]
 
 { #category : 'accessing' }

@@ -66,7 +66,10 @@ Class {
 		'notesBlock',
 		'newViewButton',
 		'editViewButton',
-		'deleteViewButton'
+		'deleteViewButton',
+		'deleteTaskButton',
+		'reloadButton',
+		'headerHolder'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -129,17 +132,13 @@ NTTasksPresenter >> connectPresenters [
 { #category : 'layout' }
 NTTasksPresenter >> defaultLayout [
 
-	| viewButtons |
-	viewButtons := SpBoxLayout newLeftToRight
-		               spacing: 2;
-		               yourself.
-	{ newViewButton. editViewButton. deleteViewButton } do: [ :each |
-		viewButtons add: each withConstraints: [ :constraints |
-			constraints
-				expand: false;
-				width: 24 ] ].
 	^ SpBoxLayout newTopToBottom
-		  add: toolbar expand: false;
+		  add: (SpBoxLayout newLeftToRight
+				   spacing: 4;
+				   add: toolbar expand: false;
+				   add: headerHolder;
+				   yourself)
+		  expand: false;
 		  add: (SpPanedLayout newLeftToRight
 				   positionOfSlider: 30 percent;
 				   add: (SpBoxLayout newTopToBottom
@@ -147,9 +146,10 @@ NTTasksPresenter >> defaultLayout [
 						    add: 'Task lists' expand: false;
 						    add: taskTree;
 						    add: searchInput expand: false;
+						    add: (self smallButtonsRow: { deleteTaskButton. reloadButton }) expand: false;
 						    add: viewsLabel expand: false;
 						    add: viewsList height: 140;
-						    add: viewButtons expand: false;
+						    add: (self smallButtonsRow: { newViewButton. editViewButton. deleteViewButton }) expand: false;
 						    yourself);
 				   add: detailLayout;
 				   yourself);
@@ -174,6 +174,12 @@ NTTasksPresenter >> deleteSelectedView [
 			viewsList unselectAll.
 			self refreshViews.
 			self showDetail: editor ]
+]
+
+{ #category : 'accessing' }
+NTTasksPresenter >> deleteTaskButton [
+
+	^ deleteTaskButton
 ]
 
 { #category : 'accessing' }
@@ -222,6 +228,12 @@ NTTasksPresenter >> editor [
 	^ editor
 ]
 
+{ #category : 'accessing' }
+NTTasksPresenter >> headerHolder [
+
+	^ headerHolder
+]
+
 { #category : 'initialization' }
 NTTasksPresenter >> initializePresenters [
 
@@ -235,6 +247,8 @@ NTTasksPresenter >> initializePresenters [
 		            display: [ :node | self displayStringOf: node ];
 		            actions: self taskListActions;
 		            yourself.
+	deleteTaskButton := self viewButtonIcon: #remove help: 'Delete the selected task list' action: [ self requestDeleteSelectedTask ].
+	reloadButton := self viewButtonIcon: #refresh help: 'Reload the task lists from their folder' action: [ self reload ].
 	"small icon buttons below the views, like the buttons below the notes list"
 	newViewButton := self viewButtonIcon: #add help: 'New view' action: [ self requestNewView ].
 	editViewButton := self viewButtonIcon: #edit help: 'Edit the selected view' action: [ self requestEditSelectedView ].
@@ -245,6 +259,11 @@ NTTasksPresenter >> initializePresenters [
 	editor := self instantiate: NTTaskEditorPresenter.
 	"the first model: of a presenter without model does not update it: give it one, so that each task selected is shown"
 	editor model: nil.
+	"the header of the editor (New list, name, project, id) goes in my top row, after the Notes button; it is shown only while the editor is"
+	editor beHeaderOutside.
+	headerHolder := SpBoxLayout newLeftToRight
+		                add: editor headerLayout;
+		                yourself.
 	viewPresenter := self instantiate: NTItemViewPresenter.
 	"Tab goes through the task lists, their search, the views, then the editor (title, project, text)"
 	self focusOrder
@@ -304,8 +323,6 @@ NTTasksPresenter >> newTasksToolbar [
 
 	^ self newToolbar
 		  add: (self toolbarButton: 'Notes' icon: #page action: [ notesBlock ifNotNil: [ notesBlock value ] ]);
-		  add: (self toolbarButton: 'Delete task list' icon: #remove action: [ self requestDeleteSelectedTask ]);
-		  add: (self toolbarButton: 'Reload' icon: #refresh action: [ self reload ]);
 		  yourself
 ]
 
@@ -346,6 +363,12 @@ NTTasksPresenter >> reload [
 	self refreshViews.
 	self refreshKeeping:
 		(selected ifNotNil: [ self model tasks detect: [ :each | each fileReference = selected fileReference ] ifNone: [ nil ] ])
+]
+
+{ #category : 'accessing' }
+NTTasksPresenter >> reloadButton [
+
+	^ reloadButton
 ]
 
 { #category : 'actions' }
@@ -462,13 +485,16 @@ NTTasksPresenter >> selectedView [
 	^ viewsList selectedItem
 ]
 
-{ #category : 'views' }
+{ #category : 'private' }
 NTTasksPresenter >> showDetail: aPresenter [
+	"Show aPresenter on the right; the header of the editor, in my top row, is shown only with the editor"
 
 	self detailPresenter == aPresenter ifTrue: [ ^ self ].
 	detailLayout
 		removeAll;
-		add: aPresenter
+		add: aPresenter.
+	headerHolder removeAll.
+	aPresenter == editor ifTrue: [ headerHolder add: editor headerLayout ]
 ]
 
 { #category : 'actions' }
@@ -477,6 +503,22 @@ NTTasksPresenter >> showTaskList: aTask [
 
 	(self matchesSearch: aTask) ifFalse: [ searchInput text: '' ].
 	self refreshKeeping: aTask
+]
+
+{ #category : 'layout' }
+NTTasksPresenter >> smallButtonsRow: buttons [
+	"Answer a row of small icon buttons, as below the notes list"
+
+	| row |
+	row := SpBoxLayout newLeftToRight
+		       spacing: 2;
+		       yourself.
+	buttons do: [ :each |
+		row add: each withConstraints: [ :constraints |
+			constraints
+				expand: false;
+				width: 24 ] ].
+	^ row
 ]
 
 { #category : 'actions' }

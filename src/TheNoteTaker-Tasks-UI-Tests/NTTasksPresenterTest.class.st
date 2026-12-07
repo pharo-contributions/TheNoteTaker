@@ -112,6 +112,16 @@ NTTasksPresenterTest >> testEditViewFromForm [
 ]
 
 { #category : 'tests' }
+NTTasksPresenterTest >> testEditorHeaderIsInTheTopRowOnlyWithTheEditor [
+
+	| presenter |
+	presenter := self presenter.
+	self denyEmpty: presenter headerHolder children.
+	presenter viewsList selectIndex: 1.
+	self assertEmpty: presenter headerHolder children
+]
+
+{ #category : 'tests' }
 NTTasksPresenterTest >> testEditorSaveRefreshesTreeAndKeepsSelection [
 
 	| presenter ci |
@@ -437,6 +447,18 @@ NTTasksPresenterTest >> testSelectingAnotherTaskAppliesTheTextEdit [
 	self assert: presenter editor model identicalTo: paper.
 	self assert: (release items collect: [ :each | each title ]) asArray equals: #( 'notes' 'slides' ).
 	self assert: (release fileReference contents includesSubstring: '- [ ] slides')
+]
+
+{ #category : 'tests' }
+NTTasksPresenterTest >> testTaskListButtonsAreBelowTheSearch [
+
+	| presenter children row |
+	presenter := self presenter.
+	children := presenter layout children second children first children.
+	row := children at: (children indexOf: presenter searchInput) + 1.
+	self assert: row children asArray equals: {
+			presenter deleteTaskButton.
+			presenter reloadButton }
 ]
 
 { #category : 'tests - views' }
