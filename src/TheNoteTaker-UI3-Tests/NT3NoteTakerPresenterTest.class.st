@@ -386,12 +386,12 @@ NT3NoteTakerPresenterTest >> testSelectingAnotherNoteSavesTheEditedOne [
 	self assert: groceries fileReferenceContents equals: 'Groceries and more'
 ]
 
-{ #category : 'tests - tasks' }
+{ #category : 'tests' }
 NT3NoteTakerPresenterTest >> testShowsTheNotesFirst [
 
 	self deny: presenter isShowingTasks.
 	self assert: presenter tasksPane isNil.
-	self assert: presenter switchButton help equals: 'Show the tasks'
+	self assert: presenter switchButton help equals: 'Switch to tasks'
 ]
 
 { #category : 'tests' }
@@ -403,7 +403,7 @@ NT3NoteTakerPresenterTest >> testSwitchButtonComesFirst [
 	self assert: row children first identicalTo: presenter switchButton
 ]
 
-{ #category : 'tests - tasks' }
+{ #category : 'tests' }
 NT3NoteTakerPresenterTest >> testSwitchShowsTheTasks [
 
 	self useDemoTasks.
@@ -411,7 +411,6 @@ NT3NoteTakerPresenterTest >> testSwitchShowsTheTasks [
 
 	self assert: presenter isShowingTasks.
 	self assert: presenter tasksPane model identicalTo: application tasksRepository.
-	self assert: presenter switchButton help equals: 'Show the notes'
 ]
 
 { #category : 'tests - tasks' }
@@ -427,7 +426,7 @@ NT3NoteTakerPresenterTest >> testSwitchToTasksSavesTheEditedNotes [
 	self deny: (application isUnsaved: old)
 ]
 
-{ #category : 'tests - tasks' }
+{ #category : 'tests' }
 NT3NoteTakerPresenterTest >> testSwitchTwiceShowsTheNotesAgain [
 
 	self useDemoTasks.
@@ -436,7 +435,7 @@ NT3NoteTakerPresenterTest >> testSwitchTwiceShowsTheNotesAgain [
 		switchPane.
 
 	self deny: presenter isShowingTasks.
-	self assert: presenter switchButton help equals: 'Show the tasks'
+	self assert: presenter switchButton help equals: 'Switch to tasks'
 ]
 
 { #category : 'tests - tasks' }

@@ -322,7 +322,11 @@ NTTasksPresenter >> newTaskTitled: aString [
 NTTasksPresenter >> newTasksToolbar [
 
 	^ self newToolbar
-		  add: (self toolbarButton: 'Notes' icon: #page action: [ notesBlock ifNotNil: [ notesBlock value ] ]);
+		  add: (self newToolbarButton
+				   icon: (self iconNamed: #page);
+				   help: 'Switch to notes';
+				   action: [ notesBlock ifNotNil: [ notesBlock value ] ];
+				   yourself);
 		  yourself
 ]
 

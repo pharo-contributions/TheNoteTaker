@@ -257,7 +257,7 @@ NTTasksPresenterTest >> testNoClosedProjectWithoutClosedTasks [
 	self assert: presenter roots asArray equals: #( 'Pharo' )
 ]
 
-{ #category : 'tests - new layout' }
+{ #category : 'tests' }
 NTTasksPresenterTest >> testNotesButtonIsFirstAndRunsTheBlock [
 
 	| presenter asked button |
@@ -265,7 +265,8 @@ NTTasksPresenterTest >> testNotesButtonIsFirstAndRunsTheBlock [
 	asked := false.
 	presenter whenNotesRequestedDo: [ asked := true ].
 	button := (presenter instVarNamed: 'toolbar') items first.
-	self assert: button label equals: 'Notes'.
+	self assert: button label isNil.
+	self assert: button help equals: 'Switch to notes'.
 	button performAction.
 	self assert: asked
 ]

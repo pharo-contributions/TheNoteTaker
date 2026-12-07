@@ -467,20 +467,14 @@ NT3NoteTakerPresenter >> textQuery [
 	^ NT3TextQuery text: self searchText
 ]
 
-{ #category : 'updating' }
+{ #category : 'private' }
 NT3NoteTakerPresenter >> updateButtons [
-	"The switch button shows where it goes; the search bar searches the notes only"
+	"The switch button, in the notes pane only, goes to the tasks; the folder button opens the folder of what is shown"
 
-	| tasks |
-	tasks := self isShowingTasks.
 	switchButton
-		icon: (self iconNamed: (tasks
-						  ifTrue: [ #page ]
-						  ifFalse: [ #checkedBox ]));
-		help: (tasks
-				 ifTrue: [ 'Show the notes' ]
-				 ifFalse: [ 'Show the tasks' ]).
-	folderButton help: (tasks
+		icon: (self iconNamed: #checkedBox);
+		help: 'Switch to tasks'.
+	folderButton help: (self isShowingTasks
 			 ifTrue: [ 'Open the tasks folder in the file browser' ]
 			 ifFalse: [ 'Open the notes folder in the file browser' ])
 ]
