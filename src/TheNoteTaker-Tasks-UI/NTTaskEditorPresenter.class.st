@@ -232,16 +232,14 @@ NTTaskEditorPresenter >> hasPendingText [
 
 { #category : 'layout' }
 NTTaskEditorPresenter >> headerLayout [
-	"Answer the row of New list, the name, Rename, the project, the id and the status. My owner can show it outside of me: see beHeaderOutside"
+	"Answer the row of New list, the name, Rename, the project, the id and the status. The project and id fields say what they are by their placeholder and help. My owner can show this row outside of me: see beHeaderOutside"
 
 	^ SpBoxLayout newLeftToRight
 		  spacing: 4;
-		  add: newListButton expand: false;
+		  add: newListButton width: 24;
 		  add: titleInput;
-		  add: renameButton width: 30;
-		  add: 'Project' expand: false;
+		  add: renameButton width: 24;
 		  add: projectInput width: 150;
-		  add: 'Id' expand: false;
 		  add: idInput width: 150;
 		  add: statusLabel width: 80;
 		  yourself
@@ -261,7 +259,6 @@ NTTaskEditorPresenter >> initializePresenters [
 	isShowingText := false.
 	isSwitchingPage := false.
 	newListButton := self newButton
-		                 label: 'New list';
 		                 icon: (self iconNamed: #add);
 		                 help: 'Start a new task list (Cmd+N): the editor empties, type its name, project and text, then Save';
 		                 action: [ newListBlock value ];
@@ -277,6 +274,7 @@ NTTaskEditorPresenter >> initializePresenters [
 	modeLabel := self newLabel.
 	projectInput := self newTextInput
 		                placeholder: 'Project';
+		                help: 'The project of the task list; empty puts it in Unsorted';
 		                entryCompletion: self projectCompletion;
 		                yourself.
 	idInput := self newTextInput
