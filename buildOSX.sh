@@ -51,6 +51,15 @@ fi
 perl -pi -e 's#^cp -Rf (build/vm/Pharo\.app/Contents/MacOS/Plugins/)#cp -RLf $1#' build/build.sh
 grep -q '^cp -RLf build/vm/Pharo.app/Contents/MacOS/Plugins/' build/build.sh
 
+# Render the world with the SDL2 window driver, as Pharo Launcher does for its Morphic application
+# (pharo-project/pharo-launcher, build.sh): otherwise the note taker opens with its text mangled.
+# The variable is set by macOS when it launches the application, before the image starts.
+PLIST=build/NoteTaker.app/Contents/Info.plist
+/usr/libexec/PlistBuddy \
+	-c "Add :LSEnvironment dict" \
+	-c "Add :LSEnvironment:PHARO_WINDOW_DRIVER string OSSDL2Driver" \
+	"$PLIST"
+
 cd build
 chmod +x build.sh
 ./build.sh
