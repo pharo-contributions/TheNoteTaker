@@ -94,6 +94,12 @@ NT3NoteTakerPresenterTest >> setUp [
 	presenter := NT3NoteTakerPresenter newApplication: application
 ]
 
+{ #category : 'helpers' }
+NT3NoteTakerPresenterTest >> shortcutForDigit: aCharacter [
+
+	^ presenter actions allCommands detect: [ :each | each shortcutKey = aCharacter actionModifier ]
+]
+
 { #category : 'tests - tags' }
 NT3NoteTakerPresenterTest >> testApplyingATagChoiceKeepsTheSelection [
 
@@ -170,6 +176,28 @@ NT3NoteTakerPresenterTest >> testClosingTheWindowSavesTheNotes [
 	presenter editor textEditor text: 'Groceries!'.
 	presenter windowClosed.
 	self deny: (application isUnsaved: groceries)
+]
+
+{ #category : 'tests - panes' }
+NT3NoteTakerPresenterTest >> testCommandDigitsShowThePanes [
+
+	self useDemoTasks.
+	self useDemoContacts.
+	(self shortcutForDigit: $3) execute.
+	self assert: presenter isShowingContacts.
+	(self shortcutForDigit: $2) execute.
+	self assert: presenter isShowingTasks.
+	(self shortcutForDigit: $1) execute.
+	self assert: presenter isShowingNotes
+]
+
+{ #category : 'tests - panes' }
+NT3NoteTakerPresenterTest >> testContactsButtonShowsTheContacts [
+
+	self useDemoContacts.
+	presenter contactsPaneButton click.
+	self assert: presenter isShowingContacts.
+	self assert: presenter contactsPane model identicalTo: application contactsRepository
 ]
 
 { #category : 'tests - creation' }
@@ -252,7 +280,7 @@ NT3NoteTakerPresenterTest >> testFolderButtonFollowsThePane [
 
 	self assert: presenter folderButton help equals: 'Open the notes folder in the file browser'.
 	self useDemoTasks.
-	presenter switchPane.
+	presenter showTasks.
 	self assert: presenter folderButton help equals: 'Open the tasks folder in the file browser'
 ]
 
@@ -275,6 +303,19 @@ NT3NoteTakerPresenterTest >> testHidingTheEditedNoteSavesItAndEmptiesTheEditor [
 	self assert: presenter editor note isNil
 ]
 
+{ #category : 'tests - panes' }
+NT3NoteTakerPresenterTest >> testLeavingTheContactsSavesTheEditedContact [
+
+	| marcus |
+	self useDemoContacts.
+	presenter showContacts.
+	marcus := application contactsRepository contactWithId: 'marcus-denker'.
+	presenter contactsPane selectContact: marcus.
+	presenter contactsPane editor organisationInput text: 'Inria'.
+	presenter showNotes.
+	self assert: marcus organisation equals: 'Inria'
+]
+
 { #category : 'tests - tags' }
 NT3NoteTakerPresenterTest >> testListHasATagsAction [
 
@@ -288,6 +329,27 @@ NT3NoteTakerPresenterTest >> testListShowsTheNotesOfTheApplication [
 	self assert: self listedNotes asArray equals: { specNote. groceries. old }
 ]
 
+{ #category : 'tests - panes' }
+NT3NoteTakerPresenterTest >> testNotesButtonShowsTheNotesAgain [
+
+	self useDemoContacts.
+	presenter showContacts.
+	presenter notesPaneButton click.
+	self assert: presenter isShowingNotes
+]
+
+{ #category : 'tests - panes' }
+NT3NoteTakerPresenterTest >> testOnlyTheButtonOfTheShownPaneIsPressed [
+
+	self assert: presenter notesPaneButton state.
+	self deny: presenter contactsPaneButton state.
+	self useDemoContacts.
+	presenter showContacts.
+	self deny: presenter notesPaneButton state.
+	self deny: presenter tasksPaneButton state.
+	self assert: presenter contactsPaneButton state
+]
+
 { #category : 'tests - tasks' }
 NT3NoteTakerPresenterTest >> testOpeningATaskLinkShowsTheTaskList [
 
@@ -297,6 +359,26 @@ NT3NoteTakerPresenterTest >> testOpeningATaskLinkShowsTheTaskList [
 	presenter showTaskList: task.
 	self assert: presenter isShowingTasks.
 	self assert: presenter tasksPane selectedTask identicalTo: task
+]
+
+{ #category : 'tests - panes' }
+NT3NoteTakerPresenterTest >> testPaneButtonsAreAtTheLeftOfTheWindow [
+
+	| column |
+	column := presenter layout children first.
+	self assert: column children asArray equals: {
+			presenter notesPaneButton.
+			presenter tasksPaneButton.
+			presenter contactsPaneButton }
+]
+
+{ #category : 'tests - panes' }
+NT3NoteTakerPresenterTest >> testPressingTheShownPaneButtonKeepsItPressed [
+
+	presenter notesPaneButton click.
+	application runDeferred.
+	self assert: presenter isShowingNotes.
+	self assert: presenter notesPaneButton state
 ]
 
 { #category : 'tests' }
@@ -356,9 +438,9 @@ NT3NoteTakerPresenterTest >> testSearchRowIsPartOfTheNotesPane [
 	"The tasks pane, shown instead of the notes, has its own search: the search row of the notes goes with them"
 
 	self useDemoTasks.
-	presenter switchPane.
+	presenter showTasks.
 	self deny: (presenter allPresentersInFocusOrder includes: presenter searchInput).
-	presenter switchPane.
+	presenter showNotes.
 	self assert: (presenter allPresentersInFocusOrder includes: presenter searchInput)
 ]
 
@@ -386,31 +468,32 @@ NT3NoteTakerPresenterTest >> testSelectingAnotherNoteSavesTheEditedOne [
 	self assert: groceries fileReferenceContents equals: 'Groceries and more'
 ]
 
-{ #category : 'tests' }
-NT3NoteTakerPresenterTest >> testShowsTheNotesFirst [
+{ #category : 'tests - panes' }
+NT3NoteTakerPresenterTest >> testShowingContactsSavesTheEditedNotes [
 
-	self deny: presenter isShowingTasks.
-	self assert: presenter tasksPane isNil.
-	self assert: presenter switchButton help equals: 'Switch to tasks'
+	self useDemoContacts.
+	self selectNote: old.
+	presenter editor textEditor text: 'Old spec notes, revised'.
+	presenter showContacts.
+	self deny: (application isUnsaved: old)
 ]
 
 { #category : 'tests' }
-NT3NoteTakerPresenterTest >> testSwitchButtonComesFirst [
-	"The switch to the tasks is at the top left, where the tasks pane has its Notes button"
+NT3NoteTakerPresenterTest >> testShowsTheNotesFirst [
 
-	| row |
-	row := presenter notesPane layout children first.
-	self assert: row children first identicalTo: presenter switchButton
+	self assert: presenter isShowingNotes.
+	self assert: presenter tasksPane isNil.
+	self assert: presenter contactsPane isNil
 ]
 
 { #category : 'tests' }
 NT3NoteTakerPresenterTest >> testSwitchShowsTheTasks [
 
 	self useDemoTasks.
-	presenter switchPane.
+	presenter showTasks.
 
 	self assert: presenter isShowingTasks.
-	self assert: presenter tasksPane model identicalTo: application tasksRepository.
+	self assert: presenter tasksPane model identicalTo: application tasksRepository
 ]
 
 { #category : 'tests - tasks' }
@@ -421,21 +504,9 @@ NT3NoteTakerPresenterTest >> testSwitchToTasksSavesTheEditedNotes [
 	presenter editor textEditor text: 'Old spec notes, revised'.
 	self assert: (application isUnsaved: old).
 
-	presenter switchPane.
+	presenter showTasks.
 
 	self deny: (application isUnsaved: old)
-]
-
-{ #category : 'tests' }
-NT3NoteTakerPresenterTest >> testSwitchTwiceShowsTheNotesAgain [
-
-	self useDemoTasks.
-	presenter
-		switchPane;
-		switchPane.
-
-	self deny: presenter isShowingTasks.
-	self assert: presenter switchButton help equals: 'Switch to tasks'
 ]
 
 { #category : 'tests - tasks' }
@@ -443,7 +514,7 @@ NT3NoteTakerPresenterTest >> testTabGoesFromTitleToProjectToTextWithTheTasks [
 
 	| order editor title |
 	self useDemoTasks.
-	presenter switchPane.
+	presenter showTasks.
 	editor := presenter tasksPane editor.
 	order := presenter allPresentersInFocusOrder.
 	title := order indexOf: editor titleInput.
@@ -487,18 +558,36 @@ NT3NoteTakerPresenterTest >> testTagsActionIsDisabledWithoutSelectedNote [
 	self assert: presenter tagsAction isEnabled
 ]
 
+{ #category : 'tests - panes' }
+NT3NoteTakerPresenterTest >> testTasksPaneInTheWindowHasNoNotesButton [
+	"The pane buttons of the window go to the notes"
+
+	self useDemoTasks.
+	presenter showTasks.
+	self deny: (presenter tasksPane layout children first children includes: presenter tasksPane notesButton)
+]
+
 { #category : 'tests - tasks' }
 NT3NoteTakerPresenterTest >> testTasksPaneIsKeptBetweenSwitches [
 
 	| pane |
 	self useDemoTasks.
-	presenter switchPane.
+	presenter showTasks.
 	pane := presenter tasksPane.
 	presenter
-		switchPane;
-		switchPane.
+		showNotes;
+		showTasks.
 
 	self assert: presenter tasksPane identicalTo: pane
+]
+
+{ #category : 'helpers' }
+NT3NoteTakerPresenterTest >> useDemoContacts [
+
+	| repository |
+	repository := NTContactRepository on: FileSystem memory root / 'contacts'.
+	repository newContactNamed: 'Marcus Denker'.
+	application contactsRepository: repository
 ]
 
 { #category : 'tests - tasks' }

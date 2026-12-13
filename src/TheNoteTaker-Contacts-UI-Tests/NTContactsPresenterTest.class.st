@@ -1,0 +1,161 @@
+"
+I test `NTContactsPresenter` on an address book in a memory file system, without opening it.
+"
+Class {
+	#name : 'NTContactsPresenterTest',
+	#superclass : 'TestCase',
+	#instVars : [
+		'repository',
+		'application'
+	],
+	#category : 'TheNoteTaker-Contacts-UI-Tests',
+	#package : 'TheNoteTaker-Contacts-UI-Tests'
+}
+
+{ #category : 'helpers' }
+NTContactsPresenterTest >> namesIn: aPresenter [
+
+	^ aPresenter contactList items collect: [ :each | each name ] as: Array
+]
+
+{ #category : 'helpers' }
+NTContactsPresenterTest >> presenter [
+
+	^ NTContactsPresenter newApplication: application model: repository
+]
+
+{ #category : 'running' }
+NTContactsPresenterTest >> setUp [
+
+	super setUp.
+	repository := NTContactRepository on: FileSystem memory root / 'contacts'.
+	application := SpApplication new
+]
+
+{ #category : 'tests - deleting' }
+NTContactsPresenterTest >> testDeleteRemovesTheSelectedContact [
+
+	| presenter marcus |
+	marcus := repository newContactNamed: 'Marcus Denker'.
+	presenter := self presenter.
+	presenter selectContact: marcus.
+	presenter deleteSelectedContact.
+	self deny: marcus fileReference exists.
+	self assertEmpty: presenter contactList items.
+	self deny: presenter isShowingEditor
+]
+
+{ #category : 'tests - editing' }
+NTContactsPresenterTest >> testEditedNameIsShownInTheListAndStaysSelected [
+
+	| presenter marcus |
+	marcus := repository newContactNamed: 'Marcus Denker'.
+	repository newContactNamed: 'Anne Dupont'.
+	presenter := self presenter.
+	presenter selectContact: marcus.
+	presenter editor givenNameInput text: 'Alain'.
+	presenter editor applyChanges.
+	self assert: (self namesIn: presenter) equals: #( 'Alain Denker' 'Anne Dupont' ).
+	self assert: presenter selectedContact identicalTo: marcus
+]
+
+{ #category : 'tests - creating' }
+NTContactsPresenterTest >> testEmptyNewContactFieldCreatesNothing [
+
+	| presenter |
+	presenter := self presenter.
+	presenter newContactInput text: '  '.
+	presenter createContactFromInput.
+	self assertEmpty: repository contacts
+]
+
+{ #category : 'tests - showing' }
+NTContactsPresenterTest >> testListShowsTheContactsSortedByName [
+
+	repository newContactNamed: 'Marcus Denker'.
+	repository newContactNamed: 'Anne Dupont'.
+	self assert: (self namesIn: self presenter) equals: #( 'Anne Dupont' 'Marcus Denker' )
+]
+
+{ #category : 'tests - creating' }
+NTContactsPresenterTest >> testNewContactFieldCreatesAndSelectsTheContact [
+
+	| presenter marcus |
+	presenter := self presenter.
+	presenter newContactInput text: 'Marcus Denker'.
+	presenter createContactFromInput.
+	marcus := repository contactWithId: 'marcus-denker'.
+	self assert: marcus familyName equals: 'Denker'.
+	self assert: presenter selectedContact identicalTo: marcus.
+	self assert: presenter isShowingEditor.
+	self assertEmpty: presenter newContactInput text
+]
+
+{ #category : 'tests - editing' }
+NTContactsPresenterTest >> testSavingKeepsTheRowsOfTheForm [
+	"The list is refreshed after a save: the form must not be filled again, which would rebuild the row being typed in"
+
+	| presenter marcus row |
+	marcus := repository newContactNamed: 'Marcus Denker'.
+	presenter := self presenter.
+	presenter selectContact: marcus.
+	presenter editor addEmail.
+	row := presenter editor emailRows first.
+	row valueInput text: 'marcus@inria.fr'.
+	presenter editor applyChanges.
+	self assert: presenter editor emailRows first identicalTo: row
+]
+
+{ #category : 'tests - searching' }
+NTContactsPresenterTest >> testSearchMatchesNameOrganisationAndEmails [
+
+	| presenter marcus |
+	marcus := repository newContactNamed: 'Marcus Denker'.
+	marcus addEmail: 'marcus@inria.fr' label: 'work'.
+	repository save: marcus.
+	(repository newContactNamed: 'Anne Dupont')
+		organisation: 'Pharo Consortium';
+		yourself.
+	repository newContactNamed: 'Bob'.
+	presenter := self presenter.
+	presenter searchInput text: 'INRIA'.
+	self assert: (self namesIn: presenter) equals: #( 'Marcus Denker' ).
+	presenter searchInput text: 'consortium'.
+	self assert: (self namesIn: presenter) equals: #( 'Anne Dupont' ).
+	presenter searchInput text: 'du'.
+	self assert: (self namesIn: presenter) equals: #( 'Anne Dupont' )
+]
+
+{ #category : 'tests - showing' }
+NTContactsPresenterTest >> testSelectedContactIsShownInTheEditor [
+
+	| presenter marcus |
+	marcus := repository newContactNamed: 'Marcus Denker'.
+	presenter := self presenter.
+	presenter selectContact: marcus.
+	self assert: presenter isShowingEditor.
+	self assert: presenter editor model identicalTo: marcus
+]
+
+{ #category : 'tests - editing' }
+NTContactsPresenterTest >> testSelectingAnotherContactSavesTheEditedOne [
+
+	| presenter marcus anne |
+	marcus := repository newContactNamed: 'Marcus Denker'.
+	anne := repository newContactNamed: 'Anne Dupont'.
+	presenter := self presenter.
+	presenter selectContact: marcus.
+	presenter editor organisationInput text: 'Inria'.
+	presenter selectContact: anne.
+	self assert: marcus organisation equals: 'Inria'
+]
+
+{ #category : 'tests - showing' }
+NTContactsPresenterTest >> testWithoutSelectionTheHintIsShown [
+
+	| presenter |
+	repository newContactNamed: 'Marcus Denker'.
+	presenter := self presenter.
+	self deny: presenter isShowingEditor.
+	self assert: presenter selectedContact isNil
+]

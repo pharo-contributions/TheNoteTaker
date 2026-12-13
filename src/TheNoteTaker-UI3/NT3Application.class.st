@@ -14,7 +14,8 @@ I am the application of the new TheNoteTaker UI (UI3): I open the note taker win
 - `NTContainer` and `NTNote`: the notes; a note writes its own file and keeps its previous versions (`NTNote>>#save`, explained in the comment of `NTNote`).
 - `NTLog`: the log of the saves and checks.
 - `NT3Timer`: runs the autosave after a pause.
-- `NTTaskRepository`: the tasks shown in the tasks pane of the window (`tasksRepository`, on `NTTasksApplication tasksFolder` by default). I answer `today` as the task presenters ask their application.
+- `NTTaskRepository`: the tasks shown in the tasks pane of the window (`tasksRepository`, on the notes folder by default).
+- `NTContactRepository`: the address book shown in the contacts pane (`contactsRepository`, on the contacts subfolder of the notes folder by default). I answer `today` as the task presenters ask their application.
 - `NTSettings`: my settings (`NTSettings new` by default, `settings:` to share the persisted `NTSettings default`). The mode of the list is stored by its `NT3ListMode>>#settingName`.
 - `NT3NoteTakerPresenter`, `NT3NoteListPresenter`, `NT3NoteEditorPresenter`: the presenters I open and serve.
 
@@ -57,7 +58,8 @@ Class {
 		'settings',
 		'notesFolderChangedBlocks',
 		'log',
-		'tasksRepository'
+		'tasksRepository',
+		'contactsRepository'
 	],
 	#category : 'TheNoteTaker-UI3',
 	#package : 'TheNoteTaker-UI3'
@@ -205,6 +207,26 @@ NT3Application >> checkNotes [
 		self log write: 'same contents in ' , ((each collect: [ :note | note fileName ]) joinUsing: ', ') ]
 ]
 
+{ #category : 'contacts' }
+NT3Application >> contactsFolder [
+	"Answer the folder of the contacts, in the notes folder: the notes skip contact files"
+
+	^ self notesFolder asFileReference / 'contacts'
+]
+
+{ #category : 'contacts' }
+NT3Application >> contactsRepository [
+	"Answer the address book shown in the contacts pane: the contacts subfolder of the notes folder, unless another one was given"
+
+	^ contactsRepository ifNil: [ contactsRepository := NTContactRepository on: self contactsFolder ]
+]
+
+{ #category : 'contacts' }
+NT3Application >> contactsRepository: aContactRepository [
+
+	contactsRepository := aContactRepository
+]
+
 { #category : 'accessing' }
 NT3Application >> container [
 
@@ -317,10 +339,11 @@ NT3Application >> notesFolder [
 
 { #category : 'accessing' }
 NT3Application >> notesFolder: aFolder [
-	"The task lists are in a subfolder of the notes folder: they follow it, unless a repository was given"
+	"The task lists and the contacts are in the notes folder: they follow it, unless a repository was given"
 
 	notesFolder := aFolder.
-	tasksRepository := nil
+	tasksRepository := nil.
+	contactsRepository := nil
 ]
 
 { #category : 'notes' }

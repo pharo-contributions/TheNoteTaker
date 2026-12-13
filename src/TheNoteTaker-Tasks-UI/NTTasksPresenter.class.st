@@ -74,7 +74,9 @@ Class {
 		'notesButton',
 		'newListInput',
 		'noListHint',
-		'editorHeader'
+		'editorHeader',
+		'topRow',
+		'isInWindow'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -167,14 +169,12 @@ NTTasksPresenter >> createListFromInput [
 { #category : 'layout' }
 NTTasksPresenter >> defaultLayout [
 
+	topRow := SpBoxLayout newLeftToRight spacing: 4.
+	self isInWindow ifFalse: [ topRow add: notesButton width: 28 ].
+	topRow add: headerHolder.
 	^ SpBoxLayout newTopToBottom
 		  spacing: 4;
-		  add: (SpBoxLayout newLeftToRight
-				   spacing: 4;
-				   add: notesButton width: 28;
-				   add: headerHolder;
-				   yourself)
-		  expand: false;
+		  add: topRow expand: false;
 		  add: (SpPanedLayout newLeftToRight
 				   positionOfSlider: 30 percent;
 				   add: (SpBoxLayout newTopToBottom
@@ -184,15 +184,15 @@ NTTasksPresenter >> defaultLayout [
 						    add: taskTree;
 						    add: searchInput expand: false;
 						    add: (self smallButtonsRow: {
-										     deleteTaskButton.
-										     reloadButton })
+									     deleteTaskButton.
+									     reloadButton })
 						    expand: false;
 						    add: viewsLabel expand: false;
 						    add: viewsList height: 140;
 						    add: (self smallButtonsRow: {
-										     newViewButton.
-										     editViewButton.
-										     deleteViewButton })
+									     newViewButton.
+									     editViewButton.
+									     deleteViewButton })
 						    expand: false;
 						    yourself);
 				   add: detailLayout;
@@ -378,6 +378,13 @@ NTTasksPresenter >> initializeWindow: aWindowPresenter [
 		initialExtent: 1000 @ 600
 ]
 
+{ #category : 'testing' }
+NTTasksPresenter >> isInWindow [
+	"Answer whether I am shown in the note taker window, which has its own buttons to go to the notes"
+
+	^ isInWindow ifNil: [ false ]
+]
+
 { #category : 'tree' }
 NTTasksPresenter >> matchesSearch: aTask [
 	"Answer whether aTask has the searched text in its name, project, id or text, ignoring case"
@@ -483,6 +490,14 @@ NTTasksPresenter >> reload [
 NTTasksPresenter >> reloadButton [
 
 	^ reloadButton
+]
+
+{ #category : 'initialization' }
+NTTasksPresenter >> removeNotesButton [
+	"The note taker window has its own buttons to go to the notes: the Notes button is only for the tasks shown on their own"
+
+	isInWindow := true.
+	(topRow isNotNil and: [ topRow children includes: notesButton ]) ifTrue: [ topRow remove: notesButton ]
 ]
 
 { #category : 'actions' }
