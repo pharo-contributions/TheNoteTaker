@@ -149,6 +149,19 @@ NTContainerTest >> testAddingNotesWithSameName [
 	self assert: notes size equals: 2
 ]
 
+{ #category : 'tests' }
+NTContainerTest >> testContactsAreNotNotes [
+
+	| files folder |
+	folder := FileSystem memory root / 'notes'.
+	(folder / 'contacts') ensureCreateDirectory.
+	folder / 'contacts' / 'marcus-denker.contact.md' writeStreamDo: [ :s | s nextPutAll: '{ "givenName" : "Marcus" }' ].
+	folder / 'a.md' writeStreamDo: [ :s | s nextPutAll: '# A' ].
+	files := OrderedCollection new.
+	NTContainer new noteFilesIn: folder do: [ :each | files add: each basename ].
+	self assert: files asArray equals: #( 'a.md' )
+]
+
 { #category : 'tests - safety' }
 NTContainerTest >> testGiveNewIdsToCopies [
 

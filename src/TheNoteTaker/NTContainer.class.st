@@ -118,9 +118,11 @@ NTContainer >> initialize [
 
 { #category : 'testing' }
 NTContainer >> isNoteFile: aFileReference [
-	"Text and Markdown files are notes, but the task lists that may share the folder (ending with .tasks.md, see NTTaskRepository class>>#taskFileSuffix)"
+	"Text and Markdown files are notes, but the task lists that may share the folder (ending with .tasks.md, see NTTaskRepository class>>#taskFileSuffix) and the contacts (ending with .contact.md, see NTContactRepository class>>#contactFileSuffix)"
 
-	(aFileReference basename asLowercase endsWith: '.tasks.md') ifTrue: [ ^ false ].
+	| name |
+	name := aFileReference basename asLowercase.
+	((name endsWith: '.tasks.md') or: [ name endsWith: '.contact.md' ]) ifTrue: [ ^ false ].
 	^ #( 'txt' 'md' 'text' ) includes: aFileReference extension asLowercase
 ]
 
