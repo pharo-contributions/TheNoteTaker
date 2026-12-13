@@ -3,7 +3,8 @@ I edit one task: its title, its project, its status, and its items in two tabs, 
 
 ## Responsibility:
 
-- I show the name (read only, changed by Rename…), the project and the id (applied when Enter is pressed, or by Save), the status, and a button to abandon or reopen the task; below them, a reminder of the keys and tags of an item line (`keysHint`).
+- I only edit the task list I am given: I never create one (my owner does, see `NTTasksPresenter>>#createListFromInput`). Without task list there is nothing to save.
+- I show the name and the project (applied when Enter is pressed, or by Save), a small … button that asks the id (`requestId`, `changeIdTo:`; its help says the id), and the status; below them, a reminder of the keys and tags of an item line (`keysHint`). The name is always editable: typing it renames the task list shown.
 - My List tab edits the items; my Text tab, selected when a task is shown, shows the body of the file without its metadata block (the title and project have their own fields): the items and the free text around them (see the comment of `NTTaskReader`). While empty it shows the convention (`NTTaskEditorPresenter class>>#textConvention`), also its help. The text read back replaces the items and free text only: the metadata of the task is kept.
 - A Text edit is read back and saved when the Text tab is left, on Cmd+S, or when my owner calls `applyPendingText` before it shows another task. When a line cannot be read I stay on the Text tab, select the line and say why.
 - When the task changes elsewhere (the List tab, a view), the Text tab shows it again, unless it holds an edit.
@@ -19,8 +20,8 @@ I edit one task: its title, its project, its status, and its items in two tabs, 
 ## Public API and Key Messages
 
 - `NTTaskEditorPresenter newApplication: anApplication model: aTask`, then `repository:`
-- `whenTaskSavedDo: aBlock`, `whenNewListRequestedDo: aBlock` (New list and Cmd+N; by default `startNewList`)
-- `renameTo:`, `applyProject`, `toggleAbandon`, `showListPage`, `showTextPage`, `saveTask`
+- `whenTaskSavedDo: aBlock`, `whenNewListRequestedDo: aBlock` (Cmd+N and the New task list item of the text menu; my owner shows its field that creates a task list)
+- `renameTo:`, `applyTitle`, `applyProject`, `toggleAbandon`, `showListPage`, `showTextPage`, `saveTask`
 - `isOnListPage`, `isEditingText` (the Text tab is shown or could not be left), `hasPendingText` (its text was edited)
 - `applyPendingText` answers #saved, #unchanged or #invalid; `refreshText`
 
@@ -39,14 +40,11 @@ See `NTTaskEditorPresenter class >> #exampleInMemory`.
 
 ## Saving and focus
 
-- The Save button below the text and Cmd+S (the accept key of the text editor, announced by Spec as a submit) save what was typed: the project and id typed without Enter, then the text (`save`). Saving never renames the task list shown.
-- Tab goes from the title to the project, then to the text (`focusOrder`; my owners include me in theirs: `NTTasksPresenter` and `NT3NoteTakerPresenter>>#presentersInFocusOrder`). The id field is reached with the mouse.
+- The Save button below the text and Cmd+S (the accept key of the text editor, announced by Spec as a submit) save what was typed: the name and project typed without Enter, then the text (`save`). An empty name is refused: the field shows the name again.
+- Tab goes from the title to the project, then to the text (`focusOrder`; my owners include me in theirs: `NTTasksPresenter` and `NT3NoteTakerPresenter>>#presentersInFocusOrder`). The id button is reached with the mouse.
 - The project field completes the name being typed with the projects of the task lists (`projectCompletion`, `NTTaskRepository>>#allProjects`), matching any part of their name, ignoring case.
 - The status label is empty while the task list is open; it says Finished (all items done) or Abandoned.
 - The id is what notes use to refer to the task list: its title by default. An empty id gives back the title; an id of another task list is refused, and the error line says so.
-- Without task list shown, the fields stay editable and Save creates a task list from them (`createTaskFromFields`); a name is needed. The text has a Save item in its context menu.
-- Two modes, so that Save always means ""save what I see"": with a task list shown, its name is read only and Rename… asks a new one (`renameList`, `renameTo:`); without task list shown, the mode line (`modeLabel`) says a new task list is being written, the name is editable and Save creates it.
-- New list (left of the name) and Cmd+N switch to the new task list mode: the pending text of the task list shown is saved first, the editor empties and the name field takes the focus (`startNewList`, or the block of my owner).
 "
 Class {
 	#name : 'NTTaskEditorPresenter',
@@ -68,12 +66,9 @@ Class {
 		'keysHintLabel',
 		'saveButton',
 		'projectInput',
-		'idInput',
-		'newListButton',
-		'renameButton',
-		'modeLabel',
 		'newListBlock',
-		'isHeaderOutside'
+		'isHeaderOutside',
+		'idButton'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -112,14 +107,6 @@ Cmd+S saves.'
 ]
 
 { #category : 'actions' }
-NTTaskEditorPresenter >> applyId [
-	"Apply the id typed in its field (Enter) and save"
-
-	self model ifNil: [ ^ self ].
-	self takeTypedId ifTrue: [ self saveTask ]
-]
-
-{ #category : 'actions' }
 NTTaskEditorPresenter >> applyPendingText [
 	"Apply what was typed and not saved yet: the title and the project typed without Enter, then the text of the Text tab, and save the task.
 	Answer #saved, #unchanged when there was nothing to apply, or #invalid when the text cannot be read: the error is then shown and the edit stays pending"
@@ -146,6 +133,14 @@ NTTaskEditorPresenter >> applyProject [
 	self saveTask
 ]
 
+{ #category : 'actions' }
+NTTaskEditorPresenter >> applyTitle [
+	"Rename the task list shown to the name typed in its field (Enter). An empty name is refused: the field shows the name again"
+
+	self model ifNil: [ ^ self ].
+	self takeTypedTitle ifTrue: [ self saveTask ]
+]
+
 { #category : 'initialization' }
 NTTaskEditorPresenter >> beHeaderOutside [
 	"My owner shows my headerLayout itself, in its top row: I leave it out of my layout"
@@ -154,38 +149,30 @@ NTTaskEditorPresenter >> beHeaderOutside [
 	self layout: self defaultLayout
 ]
 
+{ #category : 'actions' }
+NTTaskEditorPresenter >> changeIdTo: aString [
+	"Change the id of the task list shown and save it. An empty id gives back the title as id; an id of another task list is refused and the error line says why"
+
+	| id |
+	self model ifNil: [ ^ self ].
+	id := aString asString trimBoth ifEmpty: [ self model title ].
+	id = self model id ifTrue: [ ^ self ].
+	(repository isNotNil and: [ repository isId: id takenBy: self model ]) ifTrue: [
+			^ errorLabel label: ('Another task list has the id {1}' format: { id printString }) ].
+	self model id: id.
+	self updateIdButton.
+	self saveTask
+]
+
 { #category : 'initialization' }
 NTTaskEditorPresenter >> connectPresenters [
 
+	titleInput whenSubmitDo: [ :text | self applyTitle ].
 	projectInput whenSubmitDo: [ :text | self applyProject ].
-	idInput whenSubmitDo: [ :text | self applyId ].
 	itemsPresenter whenItemsChangedDo: [ self saveTask ].
 	notebook whenSelectedPageChangedDo: [ :page | self pageChangedTo: page ].
 	"Cmd+S is the accept key of the text editor: Spec announces it as a submit"
 	textPresenter whenSubmitDo: [ :text | self save ]
-]
-
-{ #category : 'actions' }
-NTTaskEditorPresenter >> createTaskFromFields [
-	"Create a task list from the name, project, id and text typed in the empty editor, and save it. A name is needed"
-
-	| title project id text |
-	repository ifNil: [ ^ self ].
-	title := titleInput text asString trimBoth.
-	title ifEmpty: [
-			errorLabel label: 'Give the task list a name to create it'.
-			^ titleInput takeKeyboardFocus ].
-	[ NTTaskReader read: textPresenter text asString ]
-		on: NTTaskParseError
-		do: [ :error | ^ self showError: error ].
-	project := projectInput text.
-	id := idInput text.
-	text := textPresenter text.
-	self model: (repository newTaskTitled: title).
-	projectInput text: project.
-	idInput text: id.
-	textPresenter text: text.
-	self applyPendingText = #saved ifFalse: [ self saveTask ]
 ]
 
 { #category : 'layout' }
@@ -197,7 +184,6 @@ NTTaskEditorPresenter >> defaultLayout [
 		          yourself.
 	isHeaderOutside == true ifFalse: [ column add: self headerLayout expand: false ].
 	^ column
-		  add: modeLabel expand: false;
 		  add: keysHintLabel expand: false;
 		  add: notebook;
 		  add: (SpBoxLayout newLeftToRight
@@ -232,55 +218,44 @@ NTTaskEditorPresenter >> hasPendingText [
 
 { #category : 'layout' }
 NTTaskEditorPresenter >> headerLayout [
-	"Answer the row of New list, the name, Rename, the project, the id and the status. The project and id fields say what they are by their placeholder and help. My owner can show this row outside of me: see beHeaderOutside"
+	"Answer the row of the name, the project, the button that changes the id, and the status. My owner can show this row outside of me: see beHeaderOutside"
 
 	^ SpBoxLayout newLeftToRight
 		  spacing: 4;
-		  add: newListButton width: 24;
 		  add: titleInput;
-		  add: renameButton width: 24;
 		  add: projectInput width: 150;
-		  add: idInput width: 150;
+		  add: idButton width: 28;
 		  add: statusLabel width: 80;
 		  yourself
 ]
 
 { #category : 'accessing' }
-NTTaskEditorPresenter >> idInput [
+NTTaskEditorPresenter >> idButton [
 
-	^ idInput
+	^ idButton
 ]
 
 { #category : 'initialization' }
 NTTaskEditorPresenter >> initializePresenters [
 
 	savedBlock := [ :task |  ].
-	newListBlock := [ self startNewList ].
+	newListBlock := [  ].
 	isShowingText := false.
 	isSwitchingPage := false.
-	newListButton := self newButton
-		                 icon: (self iconNamed: #add);
-		                 help: 'Start a new task list (Cmd+N): the editor empties, type its name, project and text, then Save';
-		                 action: [ newListBlock value ];
-		                 yourself.
 	titleInput := self newTextInput
 		              placeholder: 'Task list name';
+		              help: 'The name of the task list shown: Enter renames it';
 		              yourself.
-	renameButton := self newButton
-		                icon: (self iconNamed: #edit);
-		                help: 'Rename the task list shown: its name is read only, so that saving never renames it';
-		                action: [ self renameList ];
-		                yourself.
-	modeLabel := self newLabel.
 	projectInput := self newTextInput
 		                placeholder: 'Project';
 		                help: 'The project of the task list; empty puts it in Unsorted';
 		                entryCompletion: self projectCompletion;
 		                yourself.
-	idInput := self newTextInput
-		           placeholder: 'Id, to link from notes';
-		           help: 'The id notes use to refer to this task list, its title by default';
-		           yourself.
+	"the id is rarely changed: a small button asks it"
+	idButton := self newButton
+		            label: '…';
+		            action: [ self requestId ];
+		            yourself.
 	statusLabel := self newLabel.
 	itemsPresenter := self instantiate: NTTaskItemsPresenter.
 	textPresenter := self newText
@@ -295,7 +270,7 @@ NTTaskEditorPresenter >> initializePresenters [
 					  yourself);
 			 add: (SpAction new
 					  name: 'New task list';
-					  description: 'Start a new task list (Cmd+N)';
+					  description: 'Go to the field that creates a task list (Cmd+N)';
 					  shortcutKey: $n meta;
 					  action: [ newListBlock value ];
 					  yourself);
@@ -369,22 +344,10 @@ NTTaskEditorPresenter >> leaveTextPage [
 	isShowingText := false
 ]
 
-{ #category : 'accessing' }
-NTTaskEditorPresenter >> modeLabel [
-
-	^ modeLabel
-]
-
 { #category : 'initialization' }
 NTTaskEditorPresenter >> modelChanged [
 
 	self updatePresenter
-]
-
-{ #category : 'accessing' }
-NTTaskEditorPresenter >> newListButton [
-
-	^ newListButton
 ]
 
 { #category : 'accessing' }
@@ -457,26 +420,6 @@ NTTaskEditorPresenter >> refreshText [
 	self hasPendingText ifFalse: [ self showModelText ]
 ]
 
-{ #category : 'accessing' }
-NTTaskEditorPresenter >> renameButton [
-
-	^ renameButton
-]
-
-{ #category : 'actions' }
-NTTaskEditorPresenter >> renameList [
-	"Ask a new name for the task list shown and rename it"
-
-	| name |
-	self model ifNil: [ ^ self ].
-	name := self application newRequest
-		        title: 'Rename task list';
-		        label: 'New name';
-		        text: self model title;
-		        openModal.
-	name ifNotNil: [ self renameTo: name ]
-]
-
 { #category : 'actions' }
 NTTaskEditorPresenter >> renameTo: aString [
 	"Rename the task list shown and save it. An empty name is ignored"
@@ -503,11 +446,24 @@ NTTaskEditorPresenter >> repository: aTaskRepository [
 ]
 
 { #category : 'actions' }
-NTTaskEditorPresenter >> save [
-	"Save what was typed: the name, project and id changed without Enter, and the text of the Text tab (Save button, Cmd+S, menu of the text).
-	Without task list shown, create one from what was typed"
+NTTaskEditorPresenter >> requestId [
+	"Ask the id of the task list shown, starting with its current id, and change it"
 
-	self model ifNil: [ ^ self createTaskFromFields ].
+	| id |
+	self model ifNil: [ ^ self ].
+	id := self application newRequest
+		      title: 'Id of the task list';
+		      label: 'Notes refer to this task list by its id. Empty gives back its name';
+		      text: self model id;
+		      openModal.
+	id ifNotNil: [ self changeIdTo: id ]
+]
+
+{ #category : 'actions' }
+NTTaskEditorPresenter >> save [
+	"Save what was typed: the name, project and id changed without Enter, and the text of the Text tab (Save button, Cmd+S, menu of the text). Without task list shown there is nothing to save: task lists are created by my owner"
+
+	self model ifNil: [ ^ self ].
 	self applyPendingText = #saved ifFalse: [ self saveTask ]
 ]
 
@@ -558,15 +514,6 @@ NTTaskEditorPresenter >> showTextPage [
 	notebook selectPage: textPage
 ]
 
-{ #category : 'actions' }
-NTTaskEditorPresenter >> startNewList [
-	"Empty the editor for a new task list, created when it is saved. The edit of the task list shown is saved first; when its text cannot be read, the editor stays on it"
-
-	self applyPendingText = #invalid ifTrue: [ ^ self ].
-	self model: nil.
-	titleInput takeKeyboardFocus
-]
-
 { #category : 'accessing' }
 NTTaskEditorPresenter >> statusLabel [
 
@@ -584,32 +531,29 @@ NTTaskEditorPresenter >> switchToPage: aPage [
 
 { #category : 'private' }
 NTTaskEditorPresenter >> takeTypedFields [
-	"Put the project and the id typed in their fields into the model, without saving it; answer whether one of them changed. The name is not taken: it is read only, Rename changes it.
-	An empty id gives back the title as id; an id of another task list is refused and said in the error line"
+	"Put the name and the project typed in their fields into the model, without saving it; answer whether one of them changed. An empty name is refused"
 
 	| project changed |
-	changed := false.
+	changed := self takeTypedTitle.
 	project := projectInput text asString trimBoth ifEmpty: [ nil ].
 	project ~= self model project ifTrue: [
 			self model project: project.
 			changed := true ].
-	self takeTypedId ifTrue: [ changed := true ].
 	^ changed
 ]
 
 { #category : 'private' }
-NTTaskEditorPresenter >> takeTypedId [
-	"Put the id typed in its field into the model; answer whether it changed. An empty id gives back the title as id. An id of another task list is refused: the field shows the id of the model again and the error line says why"
+NTTaskEditorPresenter >> takeTypedTitle [
+	"Put the name typed in its field into the model, without saving it; answer whether it changed. An empty name is refused: the field shows the name of the model again"
 
 	| typed |
-	typed := idInput text asString trimBoth ifEmpty: [ self model title ].
-	typed = self model id ifTrue: [ ^ false ].
-	(repository isNotNil and: [ repository isId: typed takenBy: self model ]) ifTrue: [
-			errorLabel label: ('Another task list has the id {1}' format: { typed printString }).
-			idInput text: self model id.
+	typed := titleInput text asString trimBoth.
+	typed ifEmpty: [
+			titleInput text: self model title.
 			^ false ].
-	self model id: typed.
-	idInput text: typed.
+	typed = self model title ifTrue: [ ^ false ].
+	self model title: typed.
+	titleInput text: typed.
 	^ true
 ]
 
@@ -637,21 +581,27 @@ NTTaskEditorPresenter >> toggleAbandon [
 
 { #category : 'updating' }
 NTTaskEditorPresenter >> updateFields [
-	"Show the title, project, id, items and status of the model.
-	With a model, its name is read only: Rename changes it, so that saving never renames. Without model the editor is a new task list: the name is editable, the mode line says so, and Save creates the list"
+	"Show the title, project, id, items and status of the model"
 
 	| task |
 	task := self model.
 	titleInput text: (task ifNil: [ '' ] ifNotNil: [ task title ]).
-	titleInput editable: task isNil.
-	renameButton enabled: task isNotNil.
-	modeLabel label:
-		(task ifNil: [ 'New task list, not saved yet: type its name, project and text, then Save (Cmd+S) creates it' ] ifNotNil: [ '' ]).
 	projectInput text: ((task ifNotNil: [ task project ]) ifNil: [ '' ]).
-	idInput text: (task ifNil: [ '' ] ifNotNil: [ task id ]).
 	itemsPresenter model: task.
 	errorLabel label: ''.
+	self updateIdButton.
 	self updateStatus
+]
+
+{ #category : 'updating' }
+NTTaskEditorPresenter >> updateIdButton [
+	"The id button says the id in its help"
+
+	idButton
+		enabled: self model isNotNil;
+		help: (self model
+				 ifNil: [ 'The id notes use to refer to the task list' ]
+				 ifNotNil: [ :task | 'Id, to link from notes: {1}. Click to change it' format: { task id } ])
 ]
 
 { #category : 'updating' }
@@ -676,7 +626,7 @@ NTTaskEditorPresenter >> updateStatus [
 
 { #category : 'initialization' }
 NTTaskEditorPresenter >> whenNewListRequestedDo: aBlock [
-	"aBlock is run by New list and Cmd+N, instead of emptying the editor myself: my owner also unselects the task list"
+	"aBlock is run by Cmd+N and the New task list item of the text menu: my owner shows the field that creates a task list"
 
 	newListBlock := aBlock
 ]

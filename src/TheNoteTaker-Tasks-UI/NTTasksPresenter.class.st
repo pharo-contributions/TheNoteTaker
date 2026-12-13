@@ -17,8 +17,9 @@ Tasks                     │ Pharo 14 release   project: Pharo   open   [Abando
 ## Responsibility:
 
 - I show the open tasks grouped by project (alphabetically, then Unsorted), then the special Finished / Abandoned project.
-- I create, delete and reload tasks through my toolbar.
-- I show the selected task in an `NTTaskEditorPresenter` and refresh the tree when the editor saves a task.
+- I create task lists only in my new list field above the tree (`newListInput`): Enter creates the list named as typed, in the project of the list or project selected, selects it and puts the cursor in its text (`createListFromInput`). I delete task lists (button below the tree, or Delete… in their context menu, after confirmation) and reload them.
+- A task list dragged onto a project, or onto a task list of that project, moves to that project; onto No project, it loses its project (`canDrop:on:`, `drop:on:`). Dropping onto Finished / Abandoned, or dragging a project, is refused.
+- I show the selected task in an `NTTaskEditorPresenter` and refresh the tree when the editor saves a task. The editor only edits the selected task: without selected task I show a hint (`noListHint`) instead of the editor and of its header, so that nothing typed there can create a task list or change another one.
 - I list the views with the number of items they select today, show the selected view in an `NTItemViewPresenter`, and create, edit and delete views with an `NTItemViewFormPresenter` (views.md is saved at once).
 - Selecting a task unselects the view and the other way round; double-clicking an item of a view selects its task.
 - Before another task or a view is selected, the pending Text edit of the editor is applied (`applyPendingText`); when its text cannot be read, the edited task is selected again and the editor shows the error.
@@ -32,7 +33,7 @@ Tasks                     │ Pharo 14 release   project: Pharo   open   [Abando
 ## Public API and Key Messages
 
 - `NTTasksPresenter newApplication: anApplication model: aRepository`
-- `selectTask:`, `selectedTask`, `newTaskTitled:`, `deleteSelectedTask`, `refresh`
+- `selectTask:`, `selectedTask`, `newTaskTitled:`, `createListFromInput`, `startNewTask`, `deleteSelectedTask`, `refresh`
 - `roots`, `childrenOf:`, `displayStringOf:` (what the tree shows)
 - `selectView:`, `selectedView`, `viewFormOn:`, `deleteSelectedView`, `displayStringOfView:`, `detailPresenter`
 
@@ -42,12 +43,13 @@ See `NTTasksPresenter class >> #exampleInMemory`.
 
 - `toolbar`: an `SpToolbarPresenter`; `taskTree`: an `SpTreePresenter` whose roots are project names (Strings) and whose children are `NTTask`s; `editor`: an `NTTaskEditorPresenter`.
 - `viewsLabel`, `viewsList`: the views of the repository; `viewPresenter`: an `NTItemViewPresenter`.
-- `detailLayout`: the box on the right, holding `editor` or `viewPresenter`.
+- `newListInput`: the field that creates a task list.
+- `detailLayout`: the box on the right, holding `editor`, `noListHint` (no task list selected) or `viewPresenter`; `showEditor` shows the editor or the hint.
 
 ## Toolbar, menu and search
 
 - The toolbar starts with Notes, which runs the block given by `whenNotesRequestedDo:` (the note taker shows its notes).
-- The context menu of the task lists (`taskListActions`): New task list empties the editor (`startNewTask`), and Save creates the list from what was typed; Abandon or Reopen the selected list (`toggleAbandonSelectedTask`).
+- The context menu of the task lists (`taskListActions`): New task list, also Cmd+N in the text of the editor, puts the cursor in the new list field (`startNewTask`), the list shown stays; Abandon or Reopen the selected list (`toggleAbandonSelectedTask`); Delete… the selected list (`requestDeleteSelectedTask`).
 - The search bar under the tree keeps the task lists whose name, project, id or text includes the searched text, ignoring case (`matchesSearch:`).
 "
 Class {
@@ -69,7 +71,10 @@ Class {
 		'deleteTaskButton',
 		'reloadButton',
 		'headerHolder',
-		'notesButton'
+		'notesButton',
+		'newListInput',
+		'noListHint',
+		'editorHeader'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -100,6 +105,15 @@ NTTasksPresenter >> applyPendingText [
 	^ result ~= #invalid
 ]
 
+{ #category : 'moving' }
+NTTasksPresenter >> canDrop: aCollection on: aNode [
+	"Answer whether the nodes of aCollection can be dropped on aNode: only task lists move, onto a project or a task list, not onto the finished and abandoned task lists"
+
+	aNode ifNil: [ ^ false ].
+	aNode = NTTask closedProjectName ifTrue: [ ^ false ].
+	^ aCollection isNotEmpty and: [ aCollection allSatisfy: [ :each | each isString not ] ]
+]
+
 { #category : 'tree' }
 NTTasksPresenter >> childrenOf: aNode [
 
@@ -114,6 +128,7 @@ NTTasksPresenter >> childrenOf: aNode [
 { #category : 'initialization' }
 NTTasksPresenter >> connectPresenters [
 
+	newListInput whenSubmitDo: [ :text | self createListFromInput ].
 	taskTree whenSelectionChangedDo: [ :selection | self taskSelected: (self taskIn: selection selectedItem) ].
 	viewsList whenSelectionChangedDo: [ :selection | self viewSelected: selection selectedItem ].
 	editor whenTaskSavedDo: [ :task | "while a pending Text edit is applied, the selection is changing: the tree is refreshed afterwards"
@@ -127,6 +142,26 @@ NTTasksPresenter >> connectPresenters [
 			self refreshKeeping: nil.
 			self refreshViews ].
 	searchInput whenTextChangedDo: [ self refreshKeeping: self selectedTask ]
+]
+
+{ #category : 'actions' }
+NTTasksPresenter >> createListFromInput [
+	"Create a task list named as typed in the new list field, in the project of the task list or project selected, then select it and go to its text. The pending edit of the task list shown is saved first. An empty name creates nothing"
+
+	| title project task |
+	title := newListInput text asString trimBoth.
+	title ifEmpty: [ ^ self ].
+	project := self selectedProject.
+	self applyPendingText ifFalse: [ ^ self ].
+	task := self model newTaskTitled: title.
+	task project: project.
+	self model save: task.
+	newListInput text: ''.
+	viewsList unselectAll.
+	self refreshKeeping: task.
+	editor model == task ifFalse: [ editor model: task ].
+	self showEditor.
+	editor textPresenter takeKeyboardFocus
 ]
 
 { #category : 'layout' }
@@ -145,6 +180,7 @@ NTTasksPresenter >> defaultLayout [
 				   add: (SpBoxLayout newTopToBottom
 						    spacing: 4;
 						    add: 'Task lists' expand: false;
+						    add: newListInput expand: false;
 						    add: taskTree;
 						    add: searchInput expand: false;
 						    add: (self smallButtonsRow: {
@@ -170,7 +206,8 @@ NTTasksPresenter >> deleteSelectedTask [
 	self selectedTask ifNotNil: [ :task |
 			self model remove: task.
 			editor model: nil.
-			self refreshKeeping: nil ]
+			self refreshKeeping: nil.
+			self detailPresenter == viewPresenter ifFalse: [ self showEditor ] ]
 ]
 
 { #category : 'views' }
@@ -181,7 +218,7 @@ NTTasksPresenter >> deleteSelectedView [
 			self model saveViews.
 			viewsList unselectAll.
 			self refreshViews.
-			self showDetail: editor ]
+			self showEditor ]
 ]
 
 { #category : 'accessing' }
@@ -198,7 +235,7 @@ NTTasksPresenter >> deleteViewButton [
 
 { #category : 'accessing' }
 NTTasksPresenter >> detailPresenter [
-	"Answer the presenter shown on the right: the task editor or the view presenter."
+	"Answer the presenter shown on the right: the task editor, the hint shown without selected task list, or the view presenter."
 
 	^ detailLayout presenters first
 ]
@@ -224,6 +261,23 @@ NTTasksPresenter >> displayStringOfView: aView [
 			  (aView entriesIn: self model on: self application today) size }
 ]
 
+{ #category : 'moving' }
+NTTasksPresenter >> drop: aCollection on: aNode [
+	"Move the task lists of aCollection to the project of aNode and save them; the last one is selected.
+	The pending Text edit of the task list shown is saved first"
+
+	| project |
+	(self canDrop: aCollection on: aNode) ifFalse: [ ^ self ].
+	self applyPendingText ifFalse: [ ^ self ].
+	project := self projectOfNode: aNode.
+	aCollection do: [ :each |
+			each project: project.
+			self model save: each ].
+	(aCollection includes: editor model) ifTrue: [ editor updateFields ].
+	self refreshKeeping: aCollection last.
+	self refreshViews
+]
+
 { #category : 'accessing' }
 NTTasksPresenter >> editViewButton [
 
@@ -234,6 +288,12 @@ NTTasksPresenter >> editViewButton [
 NTTasksPresenter >> editor [
 
 	^ editor
+]
+
+{ #category : 'accessing' }
+NTTasksPresenter >> editorHeader [
+
+	^ editorHeader
 ]
 
 { #category : 'accessing' }
@@ -251,11 +311,17 @@ NTTasksPresenter >> initializePresenters [
 	viewsList := self newList
 		             display: [ :view | self displayStringOfView: view ];
 		             yourself.
+	"creating a task list happens only here: the editor on the right only edits the selected one"
+	newListInput := self newTextInput
+		                placeholder: 'New task list…';
+		                help: 'Type the name of a new task list, then Enter creates it (Cmd+N comes here)';
+		                yourself.
 	taskTree := self newTree
 		            children: [ :node | self childrenOf: node ];
 		            display: [ :node | self displayStringOf: node ];
 		            actions: self taskListActions;
 		            yourself.
+	self initializeTaskTreeDragAndDrop.
 	deleteTaskButton := self viewButtonIcon: #remove help: 'Delete the selected task list' action: [ self requestDeleteSelectedTask ].
 	reloadButton := self viewButtonIcon: #refresh help: 'Reload the task lists from their folder' action: [ self reload ].
 	"small icon buttons below the views, like the buttons below the notes list"
@@ -268,21 +334,39 @@ NTTasksPresenter >> initializePresenters [
 	editor := self instantiate: NTTaskEditorPresenter.
 	"the first model: of a presenter without model does not update it: give it one, so that each task selected is shown"
 	editor model: nil.
-	"the header of the editor (New list, name, project, id) goes in my top row, after the Notes button; it is shown only while the editor is"
+	"the header of the editor (name, project, id) goes in my top row, after the Notes button; it is shown only while the editor is.
+	It is held by a presenter: a built layout accepts presenters, not layouts"
 	editor beHeaderOutside.
-	headerHolder := SpBoxLayout newLeftToRight
-		                add: editor headerLayout;
+	editorHeader := self newPresenter
+		                layout: editor headerLayout;
 		                yourself.
+	noListHint := self newLabel
+		              label: 'Select a task list, or type a name in New task list… to create one';
+		              yourself.
+	headerHolder := SpBoxLayout newLeftToRight.
 	viewPresenter := self instantiate: NTItemViewPresenter.
-	"Tab goes through the task lists, their search, the views, then the editor (title, project, text)"
+	"Tab goes through the new list field, the task lists, their search, the views, then the editor (title, project, text)"
 	self focusOrder
+		add: newListInput;
 		add: taskTree;
 		add: searchInput;
 		add: viewsList;
 		add: editor.
+	"without selected task list, no editor is shown: typing can only change the selected task list"
 	detailLayout := SpBoxLayout newTopToBottom
-		                add: editor;
+		                add: noListHint;
 		                yourself
+]
+
+{ #category : 'initialization' }
+NTTasksPresenter >> initializeTaskTreeDragAndDrop [
+	"A task list dragged onto a project, or onto a task list of that project, moves to that project"
+
+	taskTree
+		dragEnabled: true;
+		dropEnabled: true;
+		wantsDrop: [ :transfer | self canDrop: transfer passenger on: transfer target ];
+		acceptDrop: [ :transfer | self drop: transfer passenger on: transfer target ]
 ]
 
 { #category : 'initialization' }
@@ -315,6 +399,12 @@ NTTasksPresenter >> modelChanged [
 	self updatePresenter
 ]
 
+{ #category : 'accessing' }
+NTTasksPresenter >> newListInput [
+
+	^ newListInput
+]
+
 { #category : 'actions' }
 NTTasksPresenter >> newTaskTitled: aString [
 	"Create a task, show it and select it. Answer it, or nil when the title is empty."
@@ -334,9 +424,25 @@ NTTasksPresenter >> newViewButton [
 ]
 
 { #category : 'accessing' }
+NTTasksPresenter >> noListHint [
+
+	^ noListHint
+]
+
+{ #category : 'accessing' }
 NTTasksPresenter >> notesButton [
 
 	^ notesButton
+]
+
+{ #category : 'moving' }
+NTTasksPresenter >> projectOfNode: aNode [
+	"Answer the project of aNode, a project name or a task list: nil for the task lists without project"
+
+	aNode isString ifFalse: [ ^ aNode project ].
+	^ aNode = NTTask unsortedProjectName
+		  ifTrue: [ nil ]
+		  ifFalse: [ aNode ]
 ]
 
 { #category : 'tree' }
@@ -369,7 +475,8 @@ NTTasksPresenter >> reload [
 	editor model: nil.
 	self refreshViews.
 	self refreshKeeping:
-		(selected ifNotNil: [ self model tasks detect: [ :each | each fileReference = selected fileReference ] ifNone: [ nil ] ])
+		(selected ifNotNil: [ self model tasks detect: [ :each | each fileReference = selected fileReference ] ifNone: [ nil ] ]).
+	self detailPresenter == viewPresenter ifFalse: [ self showEditor ]
 ]
 
 { #category : 'accessing' }
@@ -443,7 +550,7 @@ NTTasksPresenter >> selectAgainEditedTask [
 	self application defer: [
 			viewsList unselectAll.
 			editor model ifNotNil: [ :task | self selectTask: task ].
-			self showDetail: editor ]
+			self showEditor ]
 ]
 
 { #category : 'actions' }
@@ -494,14 +601,21 @@ NTTasksPresenter >> selectedView [
 
 { #category : 'private' }
 NTTasksPresenter >> showDetail: aPresenter [
-	"Show aPresenter on the right; the header of the editor, in my top row, is shown only with the editor"
+	"Show aPresenter on the right: the editor, the hint shown without selected task list, or the view presenter. The header of the editor, in my top row, is shown only with the editor"
 
 	self detailPresenter == aPresenter ifTrue: [ ^ self ].
 	detailLayout
 		removeAll;
 		add: aPresenter.
 	headerHolder removeAll.
-	aPresenter == editor ifTrue: [ headerHolder add: editor headerLayout ]
+	aPresenter == editor ifTrue: [ headerHolder add: editorHeader ]
+]
+
+{ #category : 'private' }
+NTTasksPresenter >> showEditor [
+	"Show the editor of the selected task list, or the hint when no task list is selected: without task list the editor is not shown, so that nothing typed there creates one"
+
+	self showDetail: (editor model ifNil: [ noListHint ] ifNotNil: [ editor ])
 ]
 
 { #category : 'actions' }
@@ -530,16 +644,9 @@ NTTasksPresenter >> smallButtonsRow: buttons [
 
 { #category : 'actions' }
 NTTasksPresenter >> startNewTask [
-	"Empty the editor for a new task list, created when it is saved, in the project of the task list or project selected; the edit of the task list shown is applied first"
+	"Go to the field that creates a task list (New task list, Cmd+N): the task list shown stays"
 
-	| project |
-	project := self selectedProject.
-	self applyPendingText ifFalse: [ ^ self ].
-	taskTree unselectAll.
-	editor model: nil.
-	editor projectInput text: (project ifNil: [ '' ]).
-	self showDetail: editor.
-	editor titleInput takeKeyboardFocus
+	newListInput takeKeyboardFocus
 ]
 
 { #category : 'tree' }
@@ -552,12 +659,12 @@ NTTasksPresenter >> taskIn: aNode [
 
 { #category : 'initialization' }
 NTTasksPresenter >> taskListActions [
-	"The context menu of the task lists: create one, abandon or reopen the selected one"
+	"The context menu of the task lists: create one, abandon, reopen or delete the selected one"
 
 	^ SpActionGroup new
 		  add: (SpAction new
 				   name: 'New task list';
-				   description: 'Empty the editor: type a name, a project and the text, then Save';
+				   description: 'Go to the field that creates a task list (Cmd+N)';
 				   action: [ self startNewTask ];
 				   yourself);
 		  add: (SpAction new
@@ -570,21 +677,29 @@ NTTasksPresenter >> taskListActions [
 				   action: [ self toggleAbandonSelectedTask ];
 				   actionVisible: [ self selectedTask isNotNil and: [ self selectedTask isAbandoned ] ];
 				   yourself);
+		  add: (SpAction new
+				   name: 'Delete…';
+				   description: 'Delete the selected task list and its file, after confirmation';
+				   action: [ self requestDeleteSelectedTask ];
+				   actionVisible: [ self selectedTask isNotNil ];
+				   yourself);
 		  yourself
 ]
 
 { #category : 'actions' }
 NTTasksPresenter >> taskSelected: aTaskOrNil [
-	"Selecting a project shows no task but keeps a selected view on the right.
+	"Selecting a project shows no task but keeps a selected view on the right; otherwise the hint replaces the editor.
 	The pending Text edit of the task shown is applied first; when its text cannot be read, that task is selected again.
-	The focus stays in the tree, to move through it with the arrow keys: only New task list moves it to the name"
+	The focus stays in the tree, to move through it with the arrow keys"
 
 	aTaskOrNil == editor model ifFalse: [
 			self applyPendingText ifFalse: [ ^ self selectAgainEditedTask ].
 			editor model: aTaskOrNil ].
-	aTaskOrNil ifNil: [ ^ self ].
+	aTaskOrNil ifNil: [
+			self detailPresenter == viewPresenter ifFalse: [ self showEditor ].
+			^ self ].
 	viewsList unselectAll.
-	self showDetail: editor
+	self showEditor
 ]
 
 { #category : 'accessing' }

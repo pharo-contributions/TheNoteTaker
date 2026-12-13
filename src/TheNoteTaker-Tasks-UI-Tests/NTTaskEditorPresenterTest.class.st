@@ -43,6 +43,17 @@ NTTaskEditorPresenterTest >> testChangingTaskShowsTextPage [
 	self assert: editor textPresenter text asString equals: (NTTaskWriter writeItemsOf: other)
 ]
 
+{ #category : 'tests - id' }
+NTTaskEditorPresenterTest >> testChangingTheIdSavesIt [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	editor changeIdTo: 'ci'.
+	self assert: task id equals: 'ci'.
+	self assert: ((self fileOf: task) includesSubstring: '"id" : "ci"')
+]
+
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testCorrectingInvalidTextApplies [
 
@@ -63,16 +74,27 @@ NTTaskEditorPresenterTest >> testCorrectingInvalidTextApplies [
 	self assert: task items size equals: 2
 ]
 
-{ #category : 'tests' }
+{ #category : 'tests - id' }
 NTTaskEditorPresenterTest >> testEmptyIdGivesBackTheTitle [
 
 	| task editor |
 	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	task id: 'ci'.
 	editor := self editorOn: task.
-	editor idInput text: ''.
-	editor save.
+	editor changeIdTo: ''.
 	self assert: task id equals: 'Fix CI'
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testEmptyNameIsNotApplied [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	editor titleInput text: '  '.
+	editor applyTitle.
+	self assert: task title equals: 'Fix CI'.
+	self assert: editor titleInput text equals: 'Fix CI'
 ]
 
 { #category : 'tests' }
@@ -85,6 +107,18 @@ NTTaskEditorPresenterTest >> testEmptyProjectRemovesProject [
 	editor applyProject.
 	self assert: task project isNil.
 	self deny: ((self fileOf: task) includesSubstring: '"project"')
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testEnterInTheNameRenamesTheList [
+
+	| task editor |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	editor := self editorOn: task.
+	editor titleInput text: 'Fix the CI'.
+	editor applyTitle.
+	self assert: task title equals: 'Fix the CI'.
+	self assert: ((self fileOf: task) includesSubstring: '"title" : "Fix the CI"')
 ]
 
 { #category : 'tests' }
@@ -111,26 +145,32 @@ Final remark.
 ' withUnixLineEndings
 ]
 
-{ #category : 'tests' }
-NTTaskEditorPresenterTest >> testIdFieldShowsTheId [
+{ #category : 'tests - id' }
+NTTaskEditorPresenterTest >> testIdButtonAsksTheIdStartingWithTheCurrentOne [
+
+	| editor request |
+	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' )).
+	request := self requestOpenedBy: [ editor idButton click ].
+	self assert: request text equals: 'Fix CI'
+]
+
+{ #category : 'tests - id' }
+NTTaskEditorPresenterTest >> testIdButtonSaysTheId [
+
+	| editor |
+	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' )).
+	self assert: (editor idButton help includesSubstring: 'Fix CI')
+]
+
+{ #category : 'tests - id' }
+NTTaskEditorPresenterTest >> testIdOfAnotherTaskIsRefused [
 
 	| task editor |
 	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	self newTask: 'Write paper' project: 'Research' items: #( 'b' ).
 	editor := self editorOn: task.
-	self assert: editor idInput text equals: 'Fix CI'
-]
-
-{ #category : 'tests' }
-NTTaskEditorPresenterTest >> testIdOfAnotherTaskIsRefused [
-
-	| task other editor |
-	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
-	other := self newTask: 'Write paper' project: 'Research' items: #( 'b' ).
-	editor := self editorOn: task.
-	editor idInput text: 'write paper'.
-	editor save.
+	editor changeIdTo: 'write paper'.
 	self assert: task id equals: 'Fix CI'.
-	self assert: editor idInput text equals: 'Fix CI'.
 	self assert: (editor errorLabel label includesSubstring: 'Another task list')
 ]
 
@@ -203,25 +243,11 @@ NTTaskEditorPresenterTest >> testListChangeRefreshesTheText [
 ]
 
 { #category : 'tests' }
-NTTaskEditorPresenterTest >> testNameIsEditableForANewList [
+NTTaskEditorPresenterTest >> testNameIsEditable [
 
 	| editor |
 	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' )).
-	editor newListButton performAction.
-	self assert: editor model isNil.
-	self assert: editor titleInput isEditable.
-	self deny: editor renameButton isEnabled.
-	self assert: (editor modeLabel label includesSubstring: 'New task list')
-]
-
-{ #category : 'tests' }
-NTTaskEditorPresenterTest >> testNameIsReadOnlyForAShownList [
-
-	| editor |
-	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' )).
-	self deny: editor titleInput isEditable.
-	self assert: editor renameButton isEnabled.
-	self assert: editor modeLabel label isEmpty
+	self assert: editor titleInput isEditable
 ]
 
 { #category : 'tests' }
@@ -261,14 +287,25 @@ NTTaskEditorPresenterTest >> testReopenFinishedTaskIsNotPossible [
 ]
 
 { #category : 'tests' }
-NTTaskEditorPresenterTest >> testSaveDoesNotRename [
+NTTaskEditorPresenterTest >> testSaveAppliesTheTypedName [
 
 	| task editor |
 	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
-	editor titleInput text: 'Other'.
+	editor titleInput text: 'Fix the CI'.
 	editor save.
-	self assert: task title equals: 'Fix CI'
+	self assert: task title equals: 'Fix the CI'
+]
+
+{ #category : 'tests' }
+NTTaskEditorPresenterTest >> testSaveWithoutListCreatesNothing [
+
+	| editor |
+	editor := self editorOn: nil.
+	editor titleInput text: 'Groceries'.
+	editor textPresenter text: '- milk'.
+	editor save.
+	self assertEmpty: repository tasks
 ]
 
 { #category : 'tests' }
@@ -354,18 +391,6 @@ NTTaskEditorPresenterTest >> testToggleAbandonAndReopen [
 	self assert: ((self fileOf: task) includesSubstring: '"status" : "abandoned"').
 	editor toggleAbandon.
 	self assert: task isOpen.
-]
-
-{ #category : 'tests' }
-NTTaskEditorPresenterTest >> testTypedIdIsSaved [
-
-	| task editor |
-	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
-	editor := self editorOn: task.
-	editor idInput text: 'ci'.
-	editor save.
-	self assert: task id equals: 'ci'.
-	self assert: ((self fileOf: task) includesSubstring: '"id" : "ci"')
 ]
 
 { #category : 'tests' }

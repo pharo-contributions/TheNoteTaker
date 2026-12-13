@@ -46,6 +46,20 @@ NTTaskUITestCase >> newTask: aTitle project: aProject items: titles [
 	^ task
 ]
 
+{ #category : 'helpers' }
+NTTaskUITestCase >> requestOpenedBy: aBlock [
+	"Answer the request dialog opened by aBlock, cancelled"
+
+	| request |
+	request := nil.
+	SpWindowSimulateOpenModal
+		value: [ :aDialog |
+				request := aDialog presenter.
+				request cancel ]
+		during: aBlock.
+	^ request
+]
+
 { #category : 'running' }
 NTTaskUITestCase >> setUp [
 
@@ -73,4 +87,14 @@ NTTaskUITestCase >> tearDown [
 
 	application closeAllWindows.
 	super tearDown
+]
+
+{ #category : 'helpers' }
+NTTaskUITestCase >> transferOf: anArray to: aNode [
+	"Answer what the task tree receives when anArray of its nodes is dropped on aNode"
+
+	^ SpDragAndDropTransferToTree new
+		  passenger: anArray;
+		  target: aNode;
+		  yourself
 ]

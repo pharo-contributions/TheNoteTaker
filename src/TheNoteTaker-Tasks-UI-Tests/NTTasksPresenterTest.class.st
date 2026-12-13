@@ -8,6 +8,12 @@ Class {
 	#package : 'TheNoteTaker-Tasks-UI-Tests'
 }
 
+{ #category : 'helpers' }
+NTTasksPresenterTest >> deleteActionOf: aPresenter [
+
+	^ aPresenter taskTree actions allCommands detect: [ :each | each name = 'Delete…' ]
+]
+
 { #category : 'tests - views' }
 NTTasksPresenterTest >> presenter [
 
@@ -46,6 +52,26 @@ NTTasksPresenterTest >> testChildrenOfProject [
 	self assert: (presenter childrenOf: 'Pharo') asArray equals: { ci }
 ]
 
+{ #category : 'tests - deleting' }
+NTTasksPresenterTest >> testContextMenuDoesNotOfferToDeleteAProject [
+
+	| presenter |
+	self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter taskTree selectPath: #( 1 ).
+	self deny: (self deleteActionOf: presenter) isVisible
+]
+
+{ #category : 'tests - deleting' }
+NTTasksPresenterTest >> testContextMenuOffersToDeleteTheSelectedList [
+
+	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter selectTask: task.
+	self assert: (self deleteActionOf: presenter) isVisible
+]
+
 { #category : 'tests' }
 NTTasksPresenterTest >> testDeleteSelectedTask [
 
@@ -70,7 +96,18 @@ NTTasksPresenterTest >> testDeleteSelectedView [
 	self deny: (presenter viewsList items includes: today).
 	self assert: (repository views viewNamed: 'Today') isNil.
 	self deny: ((repository folder / 'views.tasks.md') contents includesSubstring: '"Today"').
-	self assert: presenter detailPresenter equals: presenter editor
+	self assert: presenter detailPresenter identicalTo: presenter noListHint
+]
+
+{ #category : 'tests - deleting' }
+NTTasksPresenterTest >> testDeletingFromTheContextMenuAsksFirst [
+
+	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter selectTask: task.
+	self requestOpenedBy: [ (self deleteActionOf: presenter) execute ].
+	self assert: task fileReference exists
 ]
 
 { #category : 'tests' }
@@ -96,6 +133,81 @@ NTTasksPresenterTest >> testDisplayOfProjectAndOpenTask [
 	self assert: (presenter displayStringOf: ci) equals: 'Fix CI  1/2'
 ]
 
+{ #category : 'tests - moving' }
+NTTasksPresenterTest >> testDroppingAListOnAListMovesItToItsProject [
+
+	| presenter task other |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	other := self newTask: 'Write paper' project: 'Research' items: #( 'b' ).
+	presenter := self presenter.
+	presenter taskTree acceptDrop value: (self transferOf: { task } to: other).
+	self assert: task project equals: 'Research'
+]
+
+{ #category : 'tests - moving' }
+NTTasksPresenterTest >> testDroppingAListOnAProjectMovesIt [
+
+	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	self newTask: 'Write paper' project: 'Research' items: #( 'b' ).
+	presenter := self presenter.
+	presenter taskTree acceptDrop value: (self transferOf: { task } to: 'Research').
+	self assert: task project equals: 'Research'.
+	self assert: ((self fileOf: task) includesSubstring: '"project" : "Research"').
+	self assert: ((presenter childrenOf: 'Research') includes: task).
+	self assert: presenter selectedTask identicalTo: task
+]
+
+{ #category : 'tests - moving' }
+NTTasksPresenterTest >> testDroppingAListOnNoProjectRemovesItsProject [
+
+	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter taskTree acceptDrop value: (self transferOf: { task } to: NTTask unsortedProjectName).
+	self assert: task project isNil
+]
+
+{ #category : 'tests - moving' }
+NTTasksPresenterTest >> testDroppingAProjectIsRefused [
+
+	| presenter |
+	self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	self newTask: 'Write paper' project: 'Research' items: #( 'b' ).
+	presenter := self presenter.
+	self deny: (presenter taskTree wantsDrop value: (self transferOf: #( 'Pharo' ) to: 'Research'))
+]
+
+{ #category : 'tests - moving' }
+NTTasksPresenterTest >> testDroppingOnTheFinishedListsIsRefused [
+
+	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	self deny: (presenter taskTree wantsDrop value: (self transferOf: { task } to: NTTask closedProjectName))
+]
+
+{ #category : 'tests - moving' }
+NTTasksPresenterTest >> testDroppingOutsideTheRowsIsRefused [
+
+	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	self deny: (presenter taskTree wantsDrop value: (self transferOf: { task } to: nil))
+]
+
+{ #category : 'tests - moving' }
+NTTasksPresenterTest >> testDroppingTheShownListUpdatesItsProjectInTheEditor [
+
+	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	self newTask: 'Write paper' project: 'Research' items: #( 'b' ).
+	presenter := self presenter.
+	presenter selectTask: task.
+	presenter taskTree acceptDrop value: (self transferOf: { task } to: 'Research').
+	self assert: presenter editor projectInput text equals: 'Research'
+]
+
 { #category : 'tests - views' }
 NTTasksPresenterTest >> testEditViewFromForm [
 
@@ -114,8 +226,10 @@ NTTasksPresenterTest >> testEditViewFromForm [
 { #category : 'tests' }
 NTTasksPresenterTest >> testEditorHeaderIsInTheTopRowOnlyWithTheEditor [
 
-	| presenter |
+	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	presenter := self presenter.
+	presenter selectTask: task.
 	self denyEmpty: presenter headerHolder children.
 	presenter viewsList selectIndex: 1.
 	self assertEmpty: presenter headerHolder children
@@ -151,30 +265,60 @@ NTTasksPresenterTest >> testInvalidTextEditKeepsTheTask [
 	self assert: release items size equals: 1
 ]
 
-{ #category : 'tests - new layout' }
-NTTasksPresenterTest >> testNewListKeepsTheSelectedList [
+{ #category : 'tests - moving' }
+NTTasksPresenterTest >> testListCanBeDroppedOnAProjectOrAList [
 
-	| presenter first second |
+	| presenter task other |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	other := self newTask: 'Write paper' project: 'Research' items: #( 'b' ).
+	presenter := self presenter.
+	self assert: (presenter taskTree wantsDrop value: (self transferOf: { task } to: 'Research')).
+	self assert: (presenter taskTree wantsDrop value: (self transferOf: { task } to: other)).
+	self assert: (presenter taskTree wantsDrop value: (self transferOf: { task } to: NTTask unsortedProjectName))
+]
+
+{ #category : 'tests - new list' }
+NTTasksPresenterTest >> testNewListFieldCreatesAndSelectsTheList [
+
+	| presenter task |
+	presenter := self presenter.
+	presenter newListInput text: 'Groceries'.
+	presenter createListFromInput.
+	task := repository taskWithId: 'Groceries'.
+	self assert: task project isNil.
+	self assert: presenter selectedTask identicalTo: task.
+	self assert: presenter editor model identicalTo: task.
+	self assertEmpty: presenter newListInput text
+]
+
+{ #category : 'tests - new list' }
+NTTasksPresenterTest >> testNewListFieldDoesNotChangeTheSelectedList [
+
+	| presenter first |
 	first := self newTask: 'First' project: 'Pharo' items: #( 'a' ).
 	presenter := self presenter.
 	presenter selectTask: first.
-	presenter editor newListButton performAction.
-	self assert: presenter editor model isNil.
-	self assert: presenter selectedTask isNil.
-	presenter editor titleInput text: 'Second'.
-	presenter editor projectInput text: 'Research'.
-	presenter editor save.
+	presenter newListInput text: 'Second'.
+	presenter createListFromInput.
 	self assert: first title equals: 'First'.
 	self assert: first project equals: 'Pharo'.
-	self assert: first items size equals: 1.
-	second := repository taskWithId: 'Second'.
-	self assert: second project equals: 'Research'.
-	self assert: second items isEmpty.
-	self assert: presenter selectedTask identicalTo: second
+	self assert: first items size equals: 1
 ]
 
-{ #category : 'tests - new layout' }
-NTTasksPresenterTest >> testNewListSavesTheTextOfTheSelectedList [
+{ #category : 'tests - new list' }
+NTTasksPresenterTest >> testNewListFieldInAnOpenWindowShowsTheEditorAndItsHeader [
+
+	| presenter |
+	presenter := self presenter.
+	presenter open.
+	presenter newListInput text: 'Groceries'.
+	presenter createListFromInput.
+	self assert: presenter detailPresenter identicalTo: presenter editor.
+	self assert: presenter headerHolder children asArray equals: { presenter editorHeader }
+]
+
+{ #category : 'tests - new list' }
+NTTasksPresenterTest >> testNewListFieldSavesTheTextOfTheSelectedList [
 
 	| presenter first |
 	first := self newTask: 'First' project: 'Pharo' items: #( 'a' ).
@@ -182,35 +326,45 @@ NTTasksPresenterTest >> testNewListSavesTheTextOfTheSelectedList [
 	presenter selectTask: first.
 	presenter editor textPresenter text: '- a
 - b'.
-	presenter editor newListButton performAction.
-	self assert: first items size equals: 2.
-	self assert: presenter editor model isNil
+	presenter newListInput text: 'Second'.
+	presenter createListFromInput.
+	self assert: first items size equals: 2
 ]
 
-{ #category : 'tests - new layout' }
-NTTasksPresenterTest >> testNewListWithoutProjectIsUnsorted [
+{ #category : 'tests - new list' }
+NTTasksPresenterTest >> testNewListFieldTakesTheProjectOfTheSelectedList [
 
 	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	presenter := self presenter.
-	presenter editor newListButton performAction.
-	presenter editor titleInput text: 'Groceries'.
-	presenter editor save.
-	task := repository taskWithId: 'Groceries'.
-	self assert: task project isNil.
-	self assert: (presenter childrenOf: NTTask unsortedProjectName) asArray equals: { task }
+	presenter selectTask: task.
+	presenter newListInput text: 'Release'.
+	presenter createListFromInput.
+	self assert: (repository taskWithId: 'Release') project equals: 'Pharo'
 ]
 
-{ #category : 'tests - new layout' }
-NTTasksPresenterTest >> testNewTaskListTakesTheProjectOfTheSelectedList [
+{ #category : 'tests - new list' }
+NTTasksPresenterTest >> testNewListFieldWithoutNameCreatesNothing [
+
+	| presenter count |
+	presenter := self presenter.
+	count := repository tasks size.
+	presenter newListInput text: '   '.
+	presenter createListFromInput.
+	self assert: repository tasks size equals: count
+]
+
+{ #category : 'tests - new list' }
+NTTasksPresenterTest >> testNewTaskListCommandKeepsTheSelectedList [
+	"New task list (menu, Cmd+N, the + button) only goes to the new list field: the list shown stays"
 
 	| presenter task |
 	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	presenter := self presenter.
 	presenter selectTask: task.
 	presenter startNewTask.
-	self assert: presenter editor model isNil.
-	self assert: presenter editor projectInput text equals: 'Pharo'.
-	self assert: presenter editor titleInput text isEmpty
+	self assert: presenter selectedTask identicalTo: task.
+	self assert: presenter editor model identicalTo: task
 ]
 
 { #category : 'tests' }
@@ -330,36 +484,6 @@ NTTasksPresenterTest >> testRootsAreProjectsThenClosedProject [
 ]
 
 { #category : 'tests - new layout' }
-NTTasksPresenterTest >> testSaveInEmptyEditorCreatesTaskList [
-
-	| presenter editor task |
-	presenter := self presenter.
-	presenter startNewTask.
-	editor := presenter editor.
-	editor titleInput text: 'Groceries'.
-	editor projectInput text: 'Home'.
-	editor textPresenter text: '- milk'.
-	editor save.
-	task := repository taskWithId: 'Groceries'.
-	self assert: task project equals: 'Home'.
-	self assert: task items size equals: 1.
-	self assert: presenter selectedTask identicalTo: task
-]
-
-{ #category : 'tests - new layout' }
-NTTasksPresenterTest >> testSaveInEmptyEditorNeedsAName [
-
-	| presenter count |
-	presenter := self presenter.
-	count := repository tasks size.
-	presenter startNewTask.
-	presenter editor textPresenter text: '- milk'.
-	presenter editor save.
-	self assert: repository tasks size equals: count.
-	self assert: (presenter editor errorLabel label includesSubstring: 'name')
-]
-
-{ #category : 'tests - new layout' }
 NTTasksPresenterTest >> testSearchFiltersTheTaskLists [
 
 	| presenter |
@@ -431,6 +555,19 @@ NTTasksPresenterTest >> testSelectViewShowsIt [
 	self assert: presenter viewPresenter model equals: today
 ]
 
+{ #category : 'tests - new list' }
+NTTasksPresenterTest >> testSelectingAProjectHidesTheEditor [
+
+	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter selectTask: task.
+	self assert: presenter detailPresenter identicalTo: presenter editor.
+	presenter taskTree selectPath: #( 1 ).
+	self assert: presenter detailPresenter identicalTo: presenter noListHint.
+	self assertEmpty: presenter headerHolder children
+]
+
 { #category : 'tests' }
 NTTasksPresenterTest >> testSelectingAnotherTaskAppliesTheTextEdit [
 
@@ -460,6 +597,15 @@ NTTasksPresenterTest >> testTaskListButtonsAreBelowTheSearch [
 	self assert: row children asArray equals: {
 			presenter deleteTaskButton.
 			presenter reloadButton }
+]
+
+{ #category : 'tests - moving' }
+NTTasksPresenterTest >> testTaskListsCanBeDragged [
+
+	| presenter |
+	presenter := self presenter.
+	self assert: presenter taskTree dragEnabled.
+	self assert: presenter taskTree dropEnabled
 ]
 
 { #category : 'tests - views' }
@@ -535,4 +681,14 @@ NTTasksPresenterTest >> testViewsListShowsViewsWithCounts [
 		equals: #( 'Today' 'This week' 'Monthly review' 'Late' 'Waiting for others' ).
 	self assert: (presenter displayStringOfView: (repository views viewNamed: 'Today')) equals: 'Today  1'.
 	self assert: (presenter displayStringOfView: (repository views viewNamed: 'This week')) equals: 'This week  2'
+]
+
+{ #category : 'tests - new list' }
+NTTasksPresenterTest >> testWithoutSelectedListTheEditorIsHidden [
+
+	| presenter |
+	presenter := self presenter.
+	self deny: presenter detailPresenter identicalTo: presenter editor.
+	self assert: presenter detailPresenter identicalTo: presenter noListHint.
+	self assertEmpty: presenter headerHolder children
 ]
