@@ -36,7 +36,9 @@ BaselineOfTheNoteTaker >> baseline: spec [
 				package: 'TheNoteTaker-Tasks-UI-Tests' with: [ spec requires: #( 'TheNoteTaker-Tasks-UI' 'TheNoteTaker-Tasks-Tests' 'TheNoteTaker-Contacts' ) ];
 				package: 'TheNoteTaker-Contacts';
 				package: 'TheNoteTaker-Contacts-Tests' with: [ spec requires: #( 'TheNoteTaker-Contacts' ) ];
-				package: 'TheNoteTaker-Contacts-UI' with: [ spec requires: #( 'TheNoteTaker-Contacts' ) ];
+				package: 'TheNoteTaker-VCard' with: [ spec requires: #( 'TheNoteTaker-Contacts' ) ];
+				package: 'TheNoteTaker-VCard-Tests' with: [ spec requires: #( 'TheNoteTaker-VCard' ) ];
+				package: 'TheNoteTaker-Contacts-UI' with: [ spec requires: #( 'TheNoteTaker-Contacts' 'TheNoteTaker-VCard' ) ];
 				package: 'TheNoteTaker-Contacts-UI-Tests' with: [ spec requires: #( 'TheNoteTaker-Contacts-UI' ) ];
 				package: 'TheNoteTaker-App' with: [ spec requires: #( 'TheNoteTaker-UI3' 'ApplicationGenerator' 'ObjCBridge' ) ];
 				package: 'TheNoteTaker-App-Tests' with: [ spec requires: #( 'TheNoteTaker-App' 'TheNoteTaker-UI3-Tests' ) ].
@@ -47,9 +49,9 @@ BaselineOfTheNoteTaker >> baseline: spec [
 				group: 'Tasks'
 				with: #( 'TheNoteTaker-Tasks' 'TheNoteTaker-Tasks-Tests' 'TheNoteTaker-Tasks-UI' 'TheNoteTaker-Tasks-UI-Tests' );
 				group: 'Contacts'
-				with: #( 'TheNoteTaker-Contacts' 'TheNoteTaker-Contacts-Tests' 'TheNoteTaker-Contacts-UI' 'TheNoteTaker-Contacts-UI-Tests' );
+				with: #( 'TheNoteTaker-Contacts' 'TheNoteTaker-Contacts-Tests' 'TheNoteTaker-VCard' 'TheNoteTaker-VCard-Tests' 'TheNoteTaker-Contacts-UI' 'TheNoteTaker-Contacts-UI-Tests' );
 				group: 'Tests'
-				with: #( 'TheNoteTaker-Tests' 'TheNoteTaker-UI3-Tests' 'TheNoteTaker-Tasks-Tests' 'TheNoteTaker-Tasks-UI-Tests' 'TheNoteTaker-Contacts-Tests' 'TheNoteTaker-Contacts-UI-Tests' 'TheNoteTaker-Links-UI-Tests' );
+				with: #( 'TheNoteTaker-Tests' 'TheNoteTaker-UI3-Tests' 'TheNoteTaker-Tasks-Tests' 'TheNoteTaker-Tasks-UI-Tests' 'TheNoteTaker-Contacts-Tests' 'TheNoteTaker-VCard-Tests' 'TheNoteTaker-Contacts-UI-Tests' 'TheNoteTaker-Links-UI-Tests' );
 				group: 'App' with: #( 'TheNoteTaker-App' 'TheNoteTaker-App-Tests' );
 				group: 'default' with: #( 'Tests' 'UI' ) ]
 ]

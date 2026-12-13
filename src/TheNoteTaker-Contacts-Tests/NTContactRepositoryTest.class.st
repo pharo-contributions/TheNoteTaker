@@ -11,6 +11,17 @@ Class {
 	#package : 'TheNoteTaker-Contacts-Tests'
 }
 
+{ #category : 'helpers' }
+NTContactRepositoryTest >> contactNamed: aString email: anEmail [
+
+	| contact |
+	contact := NTContact new.
+	contact givenName: aString.
+	contact id: (NTContact idFromName: aString).
+	anEmail ifNotNil: [ contact addEmail: anEmail label: 'work' ].
+	^ contact
+]
+
 { #category : 'running' }
 NTContactRepositoryTest >> setUp [
 
@@ -46,6 +57,51 @@ NTContactRepositoryTest >> testContactsAreSortedByName [
 	repository newContactNamed: 'anne Dupont'.
 	repository newContactNamed: 'Bob'.
 	self assert: (repository contacts collect: [ :each | each name ] as: Array) equals: #( 'anne Dupont' 'Bob' 'Marcus Denker' )
+]
+
+{ #category : 'tests - importing' }
+NTContactRepositoryTest >> testImportAddsAndSavesTheNewContacts [
+
+	| imported |
+	imported := repository import: {
+			            (self contactNamed: 'Marcus' email: 'marcus@inria.fr').
+			            (self contactNamed: 'Anne' email: nil) }.
+	self assert: imported size equals: 2.
+	self assert: ((NTContactRepository on: repository folder) contactWithId: 'marcus') emails first value equals: 'marcus@inria.fr'.
+	imported do: [ :each | self assert: each creationDate isNotNil ]
+]
+
+{ #category : 'tests - importing' }
+NTContactRepositoryTest >> testImportSkipsAContactSharingAnEmail [
+
+	| existing imported |
+	existing := repository newContactNamed: 'Marcus Denker'.
+	existing addEmail: 'Marcus@Inria.fr' label: 'work'.
+	repository save: existing.
+	imported := repository import: { self contactNamed: 'Marcus' email: 'marcus@inria.fr' }.
+	self assertEmpty: imported.
+	self assert: repository contacts size equals: 1
+]
+
+{ #category : 'tests - importing' }
+NTContactRepositoryTest >> testImportSkipsAContactWithTheSameId [
+
+	| existing imported |
+	existing := repository newContactNamed: 'Marcus'.
+	imported := repository import: { self contactNamed: 'MARCUS' email: 'marcus@inria.fr' }.
+	self assertEmpty: imported.
+	self assert: repository contacts asArray equals: { existing }.
+	self assertEmpty: existing emails
+]
+
+{ #category : 'tests - importing' }
+NTContactRepositoryTest >> testImportSkipsTheSecondOfTwoSameContacts [
+
+	| imported |
+	imported := repository import: {
+			            (self contactNamed: 'Marcus' email: nil).
+			            (self contactNamed: 'Marcus' email: nil) }.
+	self assert: imported size equals: 1
 ]
 
 { #category : 'tests - ids' }

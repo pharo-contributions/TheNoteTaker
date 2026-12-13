@@ -18,6 +18,8 @@ NTContactsPresenter exampleInMemory
 ## Usage
 
 `NT3NoteTakerPresenter>>#showContacts` creates me on the first use of the contacts pane, on `NT3Application>>#contactsRepository`, and keeps me. Before another pane is shown, it asks my form to apply its changes (`NT3NoteTakerPresenter>>#leaveShownPane`).
+
+The buttons below the list import the new contacts of a vCard file (`NTVCardReader`, then `NTContactRepository>>import:`, which skips a contact whose id or email is already there) and export the contacts shown, those the search keeps, as vCards 3.0 (`NTVCardWriter`).
 "
 Class {
 	#name : 'NTContactsPresenter',
@@ -30,7 +32,9 @@ Class {
 		'editor',
 		'noContactHint',
 		'detailLayout',
-		'isRefreshing'
+		'isRefreshing',
+		'importButton',
+		'exportButton'
 	],
 	#category : 'TheNoteTaker-Contacts-UI',
 	#package : 'TheNoteTaker-Contacts-UI'
@@ -109,9 +113,12 @@ NTContactsPresenter >> defaultLayout [
 				   add: contactList;
 				   add: searchInput expand: false;
 				   add: (SpBoxLayout newLeftToRight
-						    add: deleteButton width: 28;
+						    spacing: 4;
+						    add: deleteButton width: 32;
+						    add: importButton width: 32;
+						    add: exportButton width: 32;
 						    yourself)
-				   expand: false;
+				   withConstraints: [ :constraints | constraints height: 28 ];
 				   yourself);
 		  add: detailLayout;
 		  yourself
@@ -140,6 +147,40 @@ NTContactsPresenter >> editor [
 	^ editor
 ]
 
+{ #category : 'vcard' }
+NTContactsPresenter >> exportTo: aFileReference [
+	"Write the contacts shown, those the search keeps, as vCards 3.0 in aFileReference"
+
+	aFileReference ensureDelete.
+	aFileReference writeStreamDo: [ :stream | stream nextPutAll: (NTVCardWriter write: self shownContacts) ]
+]
+
+{ #category : 'vcard' }
+NTContactsPresenter >> importFile: aFileReference [
+	"Add the new contacts of the vCard file aFileReference; answer what was done, to tell the user"
+
+	| read imported |
+	read := NTVCardReader read: aFileReference contents.
+	read ifEmpty: [ ^ 'No contact found in {1}.' format: { aFileReference basename } ].
+	imported := self model import: read.
+	self refreshKeeping: (imported ifEmpty: [ nil ] ifNotEmpty: [ imported first ]).
+	^ self importMessageFor: imported size skipped: read size - imported size
+]
+
+{ #category : 'vcard' }
+NTContactsPresenter >> importMessageFor: importedCount skipped: skippedCount [
+
+	| message |
+	message := 'Imported {1} contact{2}' format: {
+			           importedCount.
+			           (importedCount = 1 ifTrue: [ '' ] ifFalse: [ 's' ]) }.
+	skippedCount = 0 ifTrue: [ ^ message , '.' ].
+	^ '{1}, {2} skipped: {3} already there.' format: {
+			  message.
+			  skippedCount.
+			  (skippedCount = 1 ifTrue: [ 'it was' ] ifFalse: [ 'they were' ]) }
+]
+
 { #category : 'initialization' }
 NTContactsPresenter >> initializePresenters [
 
@@ -158,6 +199,16 @@ NTContactsPresenter >> initializePresenters [
 		                icon: (self iconNamed: #remove);
 		                help: 'Delete the selected contact';
 		                action: [ self requestDeleteSelectedContact ];
+		                yourself.
+	importButton := self newButton
+		                icon: (self iconNamed: #smallOpen);
+		                help: 'Import…: add the new contacts of a vCard file';
+		                action: [ self requestImport ];
+		                yourself.
+	exportButton := self newButton
+		                icon: (self iconNamed: #smallExport);
+		                help: 'Export…: write the contacts shown in a vCard file';
+		                action: [ self requestExport ];
 		                yourself.
 	editor := self instantiate: NTContactEditorPresenter.
 	noContactHint := self newLabel
@@ -220,6 +271,39 @@ NTContactsPresenter >> requestDeleteSelectedContact [
 		 title: 'Delete contact';
 		 label: ('Delete {1}? Links to it are left as they are' format: { self selectedContact name });
 		 openModal) ifTrue: [ self deleteSelectedContact ]
+]
+
+{ #category : 'vcard' }
+NTContactsPresenter >> requestExport [
+	"Choose a file and write the contacts shown in it, as vCards"
+
+	StSaveFilePresenter new
+		defaultFolder: FileLocator documents asFileReference;
+		nameText: 'contacts.vcf';
+		okAction: [ :file |
+			self exportTo: file.
+			self inform: ('Exported {1} contacts to {2}.' format: {
+						 self shownContacts size.
+						 file basename }) ];
+		openModal
+]
+
+{ #category : 'vcard' }
+NTContactsPresenter >> requestImport [
+	"Choose a vCard file and add its new contacts"
+
+	| selection file |
+	selection := StOpenFilePresenter new
+		             openFolder: FileLocator documents asFileReference;
+		             title: 'Import contacts from a vCard file';
+		             extensions: #( 'vcf' 'vcard' ) named: 'vCard files';
+		             openModal.
+	selection ifNil: [ ^ self ].
+	"the dialog answers the entries selected"
+	file := selection isCollection
+		        ifTrue: [ selection ifEmpty: [ ^ self ] ifNotEmpty: [ :entries | entries first ] ]
+		        ifFalse: [ selection ].
+	self inform: (self importFile: file asFileReference)
 ]
 
 { #category : 'accessing' }

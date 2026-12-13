@@ -69,6 +69,49 @@ NTContactsPresenterTest >> testEmptyNewContactFieldCreatesNothing [
 	self assertEmpty: repository contacts
 ]
 
+{ #category : 'tests - vcard' }
+NTContactsPresenterTest >> testExportWritesTheShownContacts [
+
+	| presenter file |
+	repository newContactNamed: 'Marcus Denker'.
+	repository newContactNamed: 'Anne Dupont'.
+	presenter := self presenter.
+	presenter searchInput text: 'anne'.
+	file := FileSystem memory root / 'out.vcf'.
+	presenter exportTo: file.
+	self assert: ((NTVCardReader read: file contents) collect: [ :each | each name ] as: Array) equals: #( 'Anne Dupont' )
+]
+
+{ #category : 'tests - vcard' }
+NTContactsPresenterTest >> testImportFileAddsTheNewContacts [
+
+	| presenter file |
+	repository newContactNamed: 'Marcus Denker'.
+	file := FileSystem memory root / 'contacts.vcf'.
+	file writeStreamDo: [ :stream |
+		stream nextPutAll: (NTVCardWriter write: {
+					 (NTContact new
+						  givenName: 'Marcus';
+						  familyName: 'Denker';
+						  yourself).
+					 (NTContact new
+						  givenName: 'Anne';
+						  familyName: 'Dupont';
+						  yourself) }) ].
+	presenter := self presenter.
+	self assert: (presenter importFile: file) equals: 'Imported 1 contact, 1 skipped: it was already there.'.
+	self assert: (self namesIn: presenter) equals: #( 'Anne Dupont' 'Marcus Denker' )
+]
+
+{ #category : 'tests - vcard' }
+NTContactsPresenterTest >> testImportFileWithoutCardSaysSo [
+
+	| file |
+	file := FileSystem memory root / 'notes.txt'.
+	file writeStreamDo: [ :stream | stream nextPutAll: 'Not a card' ].
+	self assert: (self presenter importFile: file) equals: 'No contact found in notes.txt.'
+]
+
 { #category : 'tests - showing' }
 NTContactsPresenterTest >> testListShowsTheContactsSortedByName [
 

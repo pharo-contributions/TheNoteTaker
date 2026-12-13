@@ -97,6 +97,21 @@ NTContactRepository >> folder: aFolderReference [
 	folder := aFolderReference
 ]
 
+{ #category : 'importing' }
+NTContactRepository >> import: aCollection [
+	"Add and save the contacts of aCollection (read from a vCard file) that are new, and answer them. A contact is not new when a contact has its id, or one of its emails, ignoring case: one added before counts too"
+
+	| now imported |
+	now := DateAndTime now.
+	imported := OrderedCollection new.
+	aCollection do: [ :each |
+			(self isKnown: each) ifFalse: [
+					each creationDate: now.
+					self save: each at: now.
+					imported add: each ] ].
+	^ imported asArray
+]
+
 { #category : 'private' }
 NTContactRepository >> isFileTaken: aFileReference [
 
@@ -108,6 +123,16 @@ NTContactRepository >> isId: aString takenBy: aContact [
 	"Answer whether another contact than aContact has the id aString"
 
 	^ self loadedContacts anySatisfy: [ :each | each ~~ aContact and: [ each id sameAs: aString ] ]
+]
+
+{ #category : 'importing' }
+NTContactRepository >> isKnown: aContact [
+	"Answer whether a contact has the id of aContact or one of its emails, ignoring case"
+
+	| emails |
+	(self contactWithId: aContact id) ifNotNil: [ ^ true ].
+	emails := aContact emails collect: [ :each | each value asLowercase ] as: Set.
+	^ self loadedContacts anySatisfy: [ :each | each emails anySatisfy: [ :email | emails includes: email value asLowercase ] ]
 ]
 
 { #category : 'private' }
