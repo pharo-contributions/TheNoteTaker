@@ -74,7 +74,9 @@ Class {
 		'links',
 		'linkedText',
 		'taskLinkBlock',
-		'contactLinkBlock'
+		'contactLinkBlock',
+		'itemLinks',
+		'itemLinkedText'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -180,7 +182,9 @@ NTTaskEditorPresenter >> connectPresenters [
 	"Cmd+S is the accept key of the text editor: Spec announces it as a submit"
 	textPresenter whenSubmitDo: [ :text | self save ].
 	textPresenter whenTextChangedDo: [ :text | self linkedTextChanged: text asString ].
-	links install
+	itemsPresenter itemPresenter descriptionText whenTextChangedDo: [ :text | self itemLinkedTextChanged: text asString ].
+	links install.
+	itemLinks install
 ]
 
 { #category : 'layout' }
@@ -245,16 +249,12 @@ NTTaskEditorPresenter >> idButton [
 
 { #category : 'initialization' }
 NTTaskEditorPresenter >> initializeLinks [
-	"The @task(id), @contact(id) and @waitingOthers(id) links of the text. The contacts are those of the application, when it has an address book"
+	"The @task(id), @contact(id) and @waitingOthers(id) links of the text, and of the description of the item selected in the List tab. The contacts are those of the application, when it has an address book"
 
 	linkedText := ''.
-	links := (NTTextLinks on: textPresenter)
-		         tasksRepository: [ repository ];
-		         contactsRepository: [ self application contactsRepository ];
-		         whenTaskOpenedDo: [ :task | taskLinkBlock ifNotNil: [ taskLinkBlock value: task ] ];
-		         whenContactOpenedDo: [ :contact | contactLinkBlock ifNotNil: [ contactLinkBlock value: contact ] ];
-		         whenLinkTargetCreatedDo: [ self updateLinks ];
-		         yourself
+	itemLinkedText := ''.
+	links := self linksOn: textPresenter.
+	itemLinks := self linksOn: itemsPresenter itemPresenter descriptionText
 ]
 
 { #category : 'initialization' }
@@ -348,6 +348,23 @@ NTTaskEditorPresenter >> isOnListPage [
 	^ notebook selectedPage = listPage
 ]
 
+{ #category : 'links' }
+NTTaskEditorPresenter >> itemLinkedTextChanged: aString [
+	"The description of the item selected in the List tab changed: typed, or another item shown"
+
+	| old |
+	old := itemLinkedText.
+	itemLinkedText := aString.
+	itemLinks textChangedFrom: old to: aString.
+	self updateItemLinks
+]
+
+{ #category : 'accessing' }
+NTTaskEditorPresenter >> itemLinks [
+
+	^ itemLinks
+]
+
 { #category : 'accessing' }
 NTTaskEditorPresenter >> itemsPresenter [
 
@@ -382,6 +399,20 @@ NTTaskEditorPresenter >> linkedTextChanged: aString [
 NTTaskEditorPresenter >> links [
 
 	^ links
+]
+
+{ #category : 'initialization' }
+NTTaskEditorPresenter >> linksOn: aTextPresenter [
+
+	^ (NTTextLinks on: aTextPresenter)
+		  tasksRepository: [ repository ];
+		  contactsRepository: [ self application contactsRepository ];
+		  whenTaskOpenedDo: [ :task | taskLinkBlock ifNotNil: [ taskLinkBlock value: task ] ];
+		  whenContactOpenedDo: [ :contact | contactLinkBlock ifNotNil: [ contactLinkBlock value: contact ] ];
+		  whenLinkTargetCreatedDo: [
+			  self updateLinks.
+			  self updateItemLinks ];
+		  yourself
 ]
 
 { #category : 'initialization' }
@@ -645,6 +676,13 @@ NTTaskEditorPresenter >> updateIdButton [
 		help: (self model
 				 ifNil: [ 'The id notes use to refer to the task list' ]
 				 ifNotNil: [ :task | 'Id, to link from notes: {1}. Click to change it' format: { task id } ])
+]
+
+{ #category : 'links' }
+NTTaskEditorPresenter >> updateItemLinks [
+
+	itemsPresenter itemPresenter descriptionText removeAllTextSegmentDecorations.
+	itemLinks decorate
 ]
 
 { #category : 'links' }

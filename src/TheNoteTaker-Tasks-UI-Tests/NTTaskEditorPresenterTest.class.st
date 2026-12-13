@@ -231,6 +231,24 @@ NTTaskEditorPresenterTest >> testItemChangeSavesTask [
 ]
 
 { #category : 'tests - links' }
+NTTaskEditorPresenterTest >> testLinksOfTheSelectedItemAreUnderlined [
+	"The links of the description of the item selected in the List tab"
+
+	| editor items task |
+	self useContacts.
+	task := self newTask: 'Week' project: nil items: #( 'Call Marcus' 'Mail Bob' ).
+	task items first description: 'Ask @contact(marcus-denker) about @task(week)'.
+	task items second description: 'Mail @waitingOthers(Bob)'.
+	editor := self editorOn: task.
+	editor showListPage.
+	items := editor itemsPresenter.
+	items selectItem: task items first.
+	self assert: (editor itemLinks shownLinks collect: [ :each | each key id ] as: Array) equals: #( 'marcus-denker' 'week' ).
+	items selectItem: task items second.
+	self assertEmpty: editor itemLinks shownLinks
+]
+
+{ #category : 'tests - links' }
 NTTaskEditorPresenterTest >> testLinksOfTheTextAreUnderlined [
 	"@waitingOthers(Bob) is not a link: Bob is no contact"
 
@@ -268,6 +286,18 @@ NTTaskEditorPresenterTest >> testOpenedContactLinkIsPassedOn [
 	editor := self editorOn: (self newTask: 'Week' project: nil items: #( 'Call @contact(marcus-denker)' )).
 	editor whenContactLinkOpenedDo: [ :contact | opened := contact ].
 	editor links openLink: (NTContactLink id: 'marcus-denker' interval: (1 to: 23)).
+	self assert: opened identicalTo: (contacts contactWithId: 'marcus-denker')
+]
+
+{ #category : 'tests - links' }
+NTTaskEditorPresenterTest >> testOpenedContactLinkOfAnItemIsPassedOn [
+
+	| editor opened contacts |
+	contacts := self useContacts.
+	editor := self editorOn: (self newTask: 'Week' project: nil items: #( 'Call Marcus' )).
+	opened := nil.
+	editor whenContactLinkOpenedDo: [ :contact | opened := contact ].
+	editor itemLinks openLink: (NTContactLink id: 'marcus-denker' interval: (1 to: 23)).
 	self assert: opened identicalTo: (contacts contactWithId: 'marcus-denker')
 ]
 
