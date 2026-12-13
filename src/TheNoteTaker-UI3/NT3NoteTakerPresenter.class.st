@@ -256,6 +256,7 @@ NT3NoteTakerPresenter >> initializePresenters [
 	noteList := self instantiate: NT3NoteListPresenter.
 	editor := self instantiate: NT3NoteEditorPresenter.
 	editor whenTaskLinkOpenedDo: [ :task | self showTaskList: task ].
+	editor whenContactLinkOpenedDo: [ :contact | self showContact: contact ].
 	notesPane := self newPresenter.
 	"the notes pane holds the search row: the tasks and contacts panes, shown instead, have their own search"
 	notesPane layout: (SpBoxLayout newTopToBottom
@@ -475,6 +476,15 @@ NT3NoteTakerPresenter >> searchText: aString [
 ]
 
 { #category : 'panes' }
+NT3NoteTakerPresenter >> showContact: aContact [
+	"Show aContact in the contacts pane: a link of a note was opened"
+
+	self showContacts.
+	self isShowingContacts ifFalse: [ ^ self ].
+	contactsPane selectContact: aContact
+]
+
+{ #category : 'panes' }
 NT3NoteTakerPresenter >> showContacts [
 	"Show the contacts pane, creating it on first use, once what is edited in the pane shown is saved"
 
@@ -521,7 +531,8 @@ NT3NoteTakerPresenter >> showTasks [
 	self leaveShownPane ifFalse: [ ^ self updateButtons ].
 	tasksPane ifNil: [
 			tasksPane := self instantiate: NTTasksPresenter on: self application tasksRepository.
-			tasksPane removeNotesButton ].
+			tasksPane removeNotesButton.
+			tasksPane whenContactRequestedDo: [ :contact | self showContact: contact ] ].
 	self showPane: tasksPane
 ]
 

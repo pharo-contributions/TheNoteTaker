@@ -157,6 +157,18 @@ NTContactRepository >> newContactNamed: aString at: aDateAndTime [
 	^ contact
 ]
 
+{ #category : 'contacts' }
+NTContactRepository >> newContactWithId: aString [
+	"Create the contact of a link to a missing contact: its id is aString and its name is made from it (marcus-denker gives Marcus Denker). When a contact has this id already, answer it"
+
+	| contact |
+	(self contactWithId: aString) ifNotNil: [ :existing | ^ existing ].
+	contact := self newContactNamed: (' ' join: ((aString substrings: '-_ ') collect: [ :each | each capitalized ])).
+	contact id: aString.
+	self save: contact.
+	^ contact
+]
+
 { #category : 'private' }
 NTContactRepository >> newFileFor: aContact [
 	"Answer an unused file named after the id of aContact, adding -2, -3... when the name is taken"

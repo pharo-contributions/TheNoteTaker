@@ -52,6 +52,19 @@ NTTasksPresenterTest >> testChildrenOfProject [
 	self assert: (presenter childrenOf: 'Pharo') asArray equals: { ci }
 ]
 
+{ #category : 'tests - links' }
+NTTasksPresenterTest >> testContactLinkOfATaskListIsPassedOn [
+
+	| presenter requested contacts |
+	contacts := NTContactRepository on: FileSystem memory root / 'contacts'.
+	contacts newContactNamed: 'Marcus Denker'.
+	application contactsRepository: contacts.
+	presenter := self presenter.
+	presenter whenContactRequestedDo: [ :contact | requested := contact ].
+	presenter editor links openLink: (NTContactLink id: 'marcus-denker' interval: (1 to: 23)).
+	self assert: requested identicalTo: (contacts contactWithId: 'marcus-denker')
+]
+
 { #category : 'tests - deleting' }
 NTTasksPresenterTest >> testContextMenuDoesNotOfferToDeleteAProject [
 
@@ -585,6 +598,18 @@ NTTasksPresenterTest >> testSelectingAnotherTaskAppliesTheTextEdit [
 	self assert: presenter editor model identicalTo: paper.
 	self assert: (release items collect: [ :each | each title ]) asArray equals: #( 'notes' 'slides' ).
 	self assert: (release fileReference contents includesSubstring: '- [ ] slides')
+]
+
+{ #category : 'tests - links' }
+NTTasksPresenterTest >> testTaskLinkOfATaskListSelectsIt [
+
+	| presenter week paper |
+	week := self newTask: 'Week' project: nil items: #( 'Read @task(paper)' ).
+	paper := self newTask: 'Paper' project: nil items: #( 'a' ).
+	presenter := self presenter.
+	presenter selectTask: week.
+	presenter editor links openLink: (NTTaskLink id: 'paper' interval: (1 to: 12)).
+	self assert: presenter selectedTask identicalTo: paper
 ]
 
 { #category : 'tests' }

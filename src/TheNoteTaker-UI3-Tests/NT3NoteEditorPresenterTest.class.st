@@ -90,6 +90,17 @@ NT3NoteEditorPresenterTest >> testNextMatchSelectsIt [
 	self assert: editor textEditor selectionInterval equals: (13 to: 16)
 ]
 
+{ #category : 'tests - links' }
+NT3NoteEditorPresenterTest >> testOpenContactLinkGivesTheContact [
+
+	| opened marcus |
+	marcus := application contactsRepository newContactNamed: 'Marcus Denker'.
+	editor note: note.
+	editor whenContactLinkOpenedDo: [ :contact | opened := contact ].
+	editor openLink: (NTContactLink id: 'Marcus-Denker' interval: (1 to: 23)).
+	self assert: opened identicalTo: marcus
+]
+
 { #category : 'tests - task links' }
 NT3NoteEditorPresenterTest >> testOpenTaskLinkGivesTheTaskList [
 
@@ -97,21 +108,8 @@ NT3NoteEditorPresenterTest >> testOpenTaskLinkGivesTheTaskList [
 	week := application tasksRepository newTaskTitled: 'Week'.
 	editor note: note.
 	editor whenTaskLinkOpenedDo: [ :task | opened := task ].
-	editor openTaskLink: (NTTaskLink id: 'week' interval: (1 to: 12)).
+	editor openLink: (NTTaskLink id: 'week' interval: (1 to: 12)).
 	self assert: opened identicalTo: week
-]
-
-{ #category : 'tests - task links' }
-NT3NoteEditorPresenterTest >> testOpenUnknownTaskLinkOpensNothing [
-
-	| opened |
-	opened := nil.
-	editor note: note.
-	editor whenTaskLinkOpenedDo: [ :task | opened := task ].
-	[ editor openTaskLink: (NTTaskLink id: 'nothing' interval: (1 to: 15)) ]
-		on: ProvideAnswerNotification , Notification
-		do: [ :notification | notification resume ].
-	self assert: opened isNil
 ]
 
 { #category : 'tests' }
@@ -157,20 +155,6 @@ NT3NoteEditorPresenterTest >> testShowsTheContentsOfTheNote [
 	self assert: editor textEditor isEditable
 ]
 
-{ #category : 'tests - task links' }
-NT3NoteEditorPresenterTest >> testTaskLinkChooserFiltersAndChooses [
-
-	| chooser chosen week |
-	week := application tasksRepository newTaskTitled: 'Week'.
-	application tasksRepository newTaskTitled: 'Paper'.
-	chooser := editor newTaskLinkChooser.
-	chooser whenChosenDo: [ :task | chosen := task ].
-	chooser filter: 'WE'.
-	self assert: chooser taskList items asArray equals: { week }.
-	chooser choose.
-	self assert: chosen identicalTo: week
-]
-
 { #category : 'tests' }
 NT3NoteEditorPresenterTest >> testTypingChangesTheNote [
 
@@ -192,15 +176,6 @@ NT3NoteEditorPresenterTest >> testTypingIsAnnounced [
 	editor note: note.
 	self type: 'Other title'.
 	self assert: edited identicalTo: note
-]
-
-{ #category : 'tests - task links' }
-NT3NoteEditorPresenterTest >> testTypingTheParenthesisOfATaskLinkIsDetected [
-
-	self assert: (editor linkPrefixJustTyped: 'a @task(b' after: 'a @taskb').
-	self assert: (editor linkPrefixJustTyped: 'a @task(' after: 'a @task').
-	self deny: (editor linkPrefixJustTyped: 'a @task(x' after: 'a @task(').
-	self deny: (editor linkPrefixJustTyped: 'a (b' after: 'a b')
 ]
 
 { #category : 'tests' }

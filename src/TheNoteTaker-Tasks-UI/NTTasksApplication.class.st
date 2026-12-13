@@ -36,7 +36,8 @@ Class {
 	#superclass : 'SpApplication',
 	#instVars : [
 		'repository',
-		'today'
+		'today',
+		'contactsRepository'
 	],
 	#classVars : [
 		'TasksFolder'
@@ -114,6 +115,19 @@ NTTasksApplication class >> tasksFolder [
 NTTasksApplication class >> tasksFolder: aFolder [
 
 	TasksFolder := aFolder
+]
+
+{ #category : 'accessing' }
+NTTasksApplication >> contactsRepository [
+	"Answer the address book the contact links of the task lists refer to, or nil: the tasks shown on their own have none"
+
+	^ contactsRepository
+]
+
+{ #category : 'accessing' }
+NTTasksApplication >> contactsRepository: aContactRepository [
+
+	contactsRepository := aContactRepository
 ]
 
 { #category : 'accessing' }

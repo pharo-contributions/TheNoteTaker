@@ -30,8 +30,10 @@ BaselineOfTheNoteTaker >> baseline: spec [
 				package: 'TheNoteTaker-UI3-Tests' with: [ spec requires: #( 'TheNoteTaker-UI3' 'TheNoteTaker-Tasks-UI' ) ];
 				package: 'TheNoteTaker-Tasks';
 				package: 'TheNoteTaker-Tasks-Tests' with: [ spec requires: #( 'TheNoteTaker-Tasks' ) ];
-				package: 'TheNoteTaker-Tasks-UI' with: [ spec requires: #( 'TheNoteTaker-Tasks' ) ];
-				package: 'TheNoteTaker-Tasks-UI-Tests' with: [ spec requires: #( 'TheNoteTaker-Tasks-UI' 'TheNoteTaker-Tasks-Tests' ) ];
+				package: 'TheNoteTaker-Links-UI' with: [ spec requires: #( TheNoteTaker ) ];
+				package: 'TheNoteTaker-Links-UI-Tests' with: [ spec requires: #( 'TheNoteTaker-Links-UI' 'TheNoteTaker-Tasks' 'TheNoteTaker-Contacts' ) ];
+				package: 'TheNoteTaker-Tasks-UI' with: [ spec requires: #( 'TheNoteTaker-Tasks' 'TheNoteTaker-Links-UI' ) ];
+				package: 'TheNoteTaker-Tasks-UI-Tests' with: [ spec requires: #( 'TheNoteTaker-Tasks-UI' 'TheNoteTaker-Tasks-Tests' 'TheNoteTaker-Contacts' ) ];
 				package: 'TheNoteTaker-Contacts';
 				package: 'TheNoteTaker-Contacts-Tests' with: [ spec requires: #( 'TheNoteTaker-Contacts' ) ];
 				package: 'TheNoteTaker-Contacts-UI' with: [ spec requires: #( 'TheNoteTaker-Contacts' ) ];
@@ -47,7 +49,7 @@ BaselineOfTheNoteTaker >> baseline: spec [
 				group: 'Contacts'
 				with: #( 'TheNoteTaker-Contacts' 'TheNoteTaker-Contacts-Tests' 'TheNoteTaker-Contacts-UI' 'TheNoteTaker-Contacts-UI-Tests' );
 				group: 'Tests'
-				with: #( 'TheNoteTaker-Tests' 'TheNoteTaker-UI3-Tests' 'TheNoteTaker-Tasks-Tests' 'TheNoteTaker-Tasks-UI-Tests' 'TheNoteTaker-Contacts-Tests' 'TheNoteTaker-Contacts-UI-Tests' );
+				with: #( 'TheNoteTaker-Tests' 'TheNoteTaker-UI3-Tests' 'TheNoteTaker-Tasks-Tests' 'TheNoteTaker-Tasks-UI-Tests' 'TheNoteTaker-Contacts-Tests' 'TheNoteTaker-Contacts-UI-Tests' 'TheNoteTaker-Links-UI-Tests' );
 				group: 'App' with: #( 'TheNoteTaker-App' 'TheNoteTaker-App-Tests' );
 				group: 'default' with: #( 'Tests' 'UI' ) ]
 ]

@@ -76,7 +76,8 @@ Class {
 		'noListHint',
 		'editorHeader',
 		'topRow',
-		'isInWindow'
+		'isInWindow',
+		'contactRequestedBlock'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -128,6 +129,14 @@ NTTasksPresenter >> childrenOf: aNode [
 ]
 
 { #category : 'initialization' }
+NTTasksPresenter >> connectLinks [
+	"A link of the text of a task list shows its task list here, or its contact in the contacts pane of the note taker"
+
+	editor whenTaskLinkOpenedDo: [ :task | self selectTask: task ].
+	editor whenContactLinkOpenedDo: [ :contact | contactRequestedBlock ifNotNil: [ contactRequestedBlock value: contact ] ]
+]
+
+{ #category : 'initialization' }
 NTTasksPresenter >> connectPresenters [
 
 	newListInput whenSubmitDo: [ :text | self createListFromInput ].
@@ -138,6 +147,7 @@ NTTasksPresenter >> connectPresenters [
 					self refreshKeeping: task.
 					self refreshViews ] ].
 	editor whenNewListRequestedDo: [ self startNewTask ].
+	self connectLinks.
 	viewPresenter whenTaskRequestedDo: [ :task | self selectTask: task ].
 	viewPresenter whenItemsChangedDo: [
 			editor refreshText.
@@ -804,6 +814,13 @@ NTTasksPresenter >> viewsList [
 NTTasksPresenter >> viewsTitle [
 
 	^ self model viewsError ifNil: [ 'Views' ] ifNotNil: [ :error | 'Views ({1} not read: {2})' format: { NTTaskRepository viewsFileName. error messageText } ]
+]
+
+{ #category : 'events' }
+NTTasksPresenter >> whenContactRequestedDo: aBlock [
+	"aBlock gets the contact of a link opened in the text of a task list"
+
+	contactRequestedBlock := aBlock
 ]
 
 { #category : 'events' }

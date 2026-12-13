@@ -45,6 +45,8 @@ See `NTTaskEditorPresenter class >> #exampleInMemory`.
 - The project field completes the name being typed with the projects of the task lists (`projectCompletion`, `NTTaskRepository>>#allProjects`), matching any part of their name, ignoring case.
 - The status label is empty while the task list is open; it says Finished (all items done) or Abandoned.
 - The id is what notes use to refer to the task list: its title by default. An empty id gives back the title; an id of another task list is refused, and the error line says so.
+
+The Text tab underlines the `@task(id)`, `@contact(id)` and `@waitingOthers(id)` links of the task list and opens them on Cmd+click, as the notes do (`links`, an `NTTextLinks`). Opened links go to the blocks of `whenTaskLinkOpenedDo:` and `whenContactLinkOpenedDo:`; contact links are plain text when the application has no address book.
 "
 Class {
 	#name : 'NTTaskEditorPresenter',
@@ -68,7 +70,11 @@ Class {
 		'projectInput',
 		'newListBlock',
 		'isHeaderOutside',
-		'idButton'
+		'idButton',
+		'links',
+		'linkedText',
+		'taskLinkBlock',
+		'contactLinkBlock'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -172,7 +178,9 @@ NTTaskEditorPresenter >> connectPresenters [
 	itemsPresenter whenItemsChangedDo: [ self saveTask ].
 	notebook whenSelectedPageChangedDo: [ :page | self pageChangedTo: page ].
 	"Cmd+S is the accept key of the text editor: Spec announces it as a submit"
-	textPresenter whenSubmitDo: [ :text | self save ]
+	textPresenter whenSubmitDo: [ :text | self save ].
+	textPresenter whenTextChangedDo: [ :text | self linkedTextChanged: text asString ].
+	links install
 ]
 
 { #category : 'layout' }
@@ -236,6 +244,20 @@ NTTaskEditorPresenter >> idButton [
 ]
 
 { #category : 'initialization' }
+NTTaskEditorPresenter >> initializeLinks [
+	"The @task(id), @contact(id) and @waitingOthers(id) links of the text. The contacts are those of the application, when it has an address book"
+
+	linkedText := ''.
+	links := (NTTextLinks on: textPresenter)
+		         tasksRepository: [ repository ];
+		         contactsRepository: [ self application contactsRepository ];
+		         whenTaskOpenedDo: [ :task | taskLinkBlock ifNotNil: [ taskLinkBlock value: task ] ];
+		         whenContactOpenedDo: [ :contact | contactLinkBlock ifNotNil: [ contactLinkBlock value: contact ] ];
+		         whenLinkTargetCreatedDo: [ self updateLinks ];
+		         yourself
+]
+
+{ #category : 'initialization' }
 NTTaskEditorPresenter >> initializePresenters [
 
 	savedBlock := [ :task |  ].
@@ -275,6 +297,7 @@ NTTaskEditorPresenter >> initializePresenters [
 					  action: [ newListBlock value ];
 					  yourself);
 			 yourself).
+	self initializeLinks.
 	errorLabel := self newLabel.
 	saveButton := self newButton
 		              label: 'Save';
@@ -342,6 +365,23 @@ NTTaskEditorPresenter >> leaveTextPage [
 
 	(self readTextIfInvalid: [ ^ self ]) ifNil: [ ^ isShowingText := false ].
 	isShowingText := false
+]
+
+{ #category : 'links' }
+NTTaskEditorPresenter >> linkedTextChanged: aString [
+	"Typing the ( of a link proposes what to link to; the links are underlined again"
+
+	| old |
+	old := linkedText.
+	linkedText := aString.
+	links textChangedFrom: old to: aString.
+	self updateLinks
+]
+
+{ #category : 'accessing' }
+NTTaskEditorPresenter >> links [
+
+	^ links
 ]
 
 { #category : 'initialization' }
@@ -505,7 +545,10 @@ NTTaskEditorPresenter >> showModelText [
 	"Show the items of the model on the Text tab, as written in its file. The metadata block is hidden: the title and project have their own fields"
 
 	shownText := self model ifNil: [ '' ] ifNotNil: [ :task | NTTaskWriter writeItemsOf: task ].
-	textPresenter text: shownText
+	"the text shown is not typed: it proposes no link"
+	linkedText := shownText.
+	textPresenter text: shownText.
+	self updateLinks
 ]
 
 { #category : 'actions' }
@@ -604,6 +647,13 @@ NTTaskEditorPresenter >> updateIdButton [
 				 ifNotNil: [ :task | 'Id, to link from notes: {1}. Click to change it' format: { task id } ])
 ]
 
+{ #category : 'links' }
+NTTaskEditorPresenter >> updateLinks [
+
+	textPresenter removeAllTextSegmentDecorations.
+	links decorate
+]
+
 { #category : 'updating' }
 NTTaskEditorPresenter >> updatePresenter [
 	"Show the model on the Text tab, the default one. Pending Text edits are applied by my owner before it changes my model: see applyPendingText"
@@ -624,11 +674,25 @@ NTTaskEditorPresenter >> updateStatus [
 			 ifFalse: [ task status asString capitalized ])
 ]
 
+{ #category : 'events' }
+NTTaskEditorPresenter >> whenContactLinkOpenedDo: aBlock [
+	"aBlock gets the contact of a link opened from the text"
+
+	contactLinkBlock := aBlock
+]
+
 { #category : 'initialization' }
 NTTaskEditorPresenter >> whenNewListRequestedDo: aBlock [
 	"aBlock is run by Cmd+N and the New task list item of the text menu: my owner shows the field that creates a task list"
 
 	newListBlock := aBlock
+]
+
+{ #category : 'events' }
+NTTaskEditorPresenter >> whenTaskLinkOpenedDo: aBlock [
+	"aBlock gets the task list of a link opened from the text"
+
+	taskLinkBlock := aBlock
 ]
 
 { #category : 'actions' }

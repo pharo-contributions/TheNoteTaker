@@ -110,6 +110,27 @@ NTContactRepositoryTest >> testNewContactSplitsGivenAndFamilyName [
 ]
 
 { #category : 'tests - creating' }
+NTContactRepositoryTest >> testNewContactWithAnIdWrittenAnyHow [
+
+	| contact |
+	contact := repository newContactWithId: 'Marcus'.
+	self assert: contact id equals: 'Marcus'.
+	self assert: contact name equals: 'Marcus'
+]
+
+{ #category : 'tests - creating' }
+NTContactRepositoryTest >> testNewContactWithIdKeepsTheIdAndTakesItsNameFromIt [
+
+	| contact |
+	contact := repository newContactWithId: 'marcus-denker'.
+	self assert: contact id equals: 'marcus-denker'.
+	self assert: contact givenName equals: 'Marcus'.
+	self assert: contact familyName equals: 'Denker'.
+	self assert: (repository contactWithId: 'marcus-denker') identicalTo: contact.
+	self assert: contact fileReference exists
+]
+
+{ #category : 'tests - creating' }
 NTContactRepositoryTest >> testNewContactWithOneWordHasOnlyAGivenName [
 
 	| contact |

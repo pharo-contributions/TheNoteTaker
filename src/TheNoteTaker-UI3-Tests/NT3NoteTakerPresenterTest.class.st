@@ -350,6 +350,30 @@ NT3NoteTakerPresenterTest >> testOnlyTheButtonOfTheShownPaneIsPressed [
 	self assert: presenter contactsPaneButton state
 ]
 
+{ #category : 'tests - panes' }
+NT3NoteTakerPresenterTest >> testOpeningAContactLinkOfATaskListShowsTheContact [
+
+	| marcus |
+	self useDemoTasks.
+	self useDemoContacts.
+	marcus := application contactsRepository contactWithId: 'marcus-denker'.
+	presenter showTasks.
+	presenter tasksPane editor links openLink: (NTContactLink id: 'marcus-denker' interval: (1 to: 23)).
+	self assert: presenter isShowingContacts.
+	self assert: presenter contactsPane selectedContact identicalTo: marcus
+]
+
+{ #category : 'tests - panes' }
+NT3NoteTakerPresenterTest >> testOpeningAContactLinkShowsTheContact [
+
+	| marcus |
+	self useDemoContacts.
+	marcus := application contactsRepository contactWithId: 'marcus-denker'.
+	presenter editor openLink: (NTContactLink id: 'marcus-denker' interval: (1 to: 23)).
+	self assert: presenter isShowingContacts.
+	self assert: presenter contactsPane selectedContact identicalTo: marcus
+]
+
 { #category : 'tests - tasks' }
 NT3NoteTakerPresenterTest >> testOpeningATaskLinkShowsTheTaskList [
 

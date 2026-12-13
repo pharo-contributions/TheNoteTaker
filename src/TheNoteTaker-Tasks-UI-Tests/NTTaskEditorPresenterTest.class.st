@@ -230,6 +230,16 @@ NTTaskEditorPresenterTest >> testItemChangeSavesTask [
 	self assert: ((self fileOf: task) includesSubstring: '- [ ] Update the image')
 ]
 
+{ #category : 'tests - links' }
+NTTaskEditorPresenterTest >> testLinksOfTheTextAreUnderlined [
+	"@waitingOthers(Bob) is not a link: Bob is no contact"
+
+	| editor |
+	self useContacts.
+	editor := self editorOn: (self newTask: 'Week' project: nil items: #( 'Call @contact(marcus-denker)' 'Mail @waitingOthers(Bob)' 'Plan @task(week)' )).
+	self assert: (editor links shownLinks collect: [ :each | each key id ] as: Array) equals: #( 'marcus-denker' 'week' )
+]
+
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testListChangeRefreshesTheText [
 
@@ -248,6 +258,17 @@ NTTaskEditorPresenterTest >> testNameIsEditable [
 	| editor |
 	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' )).
 	self assert: editor titleInput isEditable
+]
+
+{ #category : 'tests - links' }
+NTTaskEditorPresenterTest >> testOpenedContactLinkIsPassedOn [
+
+	| editor opened contacts |
+	contacts := self useContacts.
+	editor := self editorOn: (self newTask: 'Week' project: nil items: #( 'Call @contact(marcus-denker)' )).
+	editor whenContactLinkOpenedDo: [ :contact | opened := contact ].
+	editor links openLink: (NTContactLink id: 'marcus-denker' interval: (1 to: 23)).
+	self assert: opened identicalTo: (contacts contactWithId: 'marcus-denker')
 ]
 
 { #category : 'tests' }
@@ -428,6 +449,14 @@ NTTaskEditorPresenterTest >> testValidTextIsApplied [
 	self assert: editor errorLabel label isEmpty
 ]
 
+{ #category : 'tests - links' }
+NTTaskEditorPresenterTest >> testWithoutAddressBookContactLinksAreNotUnderlined [
+
+	| editor |
+	editor := self editorOn: (self newTask: 'Week' project: nil items: #( 'Call @contact(marcus-denker)' )).
+	self assertEmpty: editor links shownLinks
+]
+
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testWithoutTask [
 
@@ -437,4 +466,14 @@ NTTaskEditorPresenterTest >> testWithoutTask [
 	self assert: editor projectInput text isEmpty.
 	self assert: editor statusLabel label isEmpty.
 	self assert: editor titleInput isEnabled
+]
+
+{ #category : 'helpers' }
+NTTaskEditorPresenterTest >> useContacts [
+
+	| contacts |
+	contacts := NTContactRepository on: FileSystem memory root / 'contacts'.
+	contacts newContactNamed: 'Marcus Denker'.
+	application contactsRepository: contacts.
+	^ contacts
 ]
