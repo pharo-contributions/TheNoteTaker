@@ -20,6 +20,13 @@ NTTaskLink class >> chooserIn: anEditor [
 	^ anEditor newTaskLinkChooser
 ]
 
+{ #category : 'ui' }
+NTTaskLink class >> chooserTitle [
+	"The title of the dialog that chooses what I link to"
+
+	^ 'Link to task list'
+]
+
 { #category : 'instances' }
 NTTaskLink class >> instanceRelease [
 

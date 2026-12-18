@@ -20,6 +20,13 @@ NTContactLink class >> chooserIn: anEditor [
 	^ anEditor newContactLinkChooser
 ]
 
+{ #category : 'ui' }
+NTContactLink class >> chooserTitle [
+	"The title of the dialog that chooses what I link to"
+
+	^ 'Link to contact'
+]
+
 { #category : 'instances' }
 NTContactLink class >> instanceMarcus [
 

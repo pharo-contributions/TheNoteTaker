@@ -231,15 +231,45 @@ NTTextLinks >> linkKindJustTyped: newContents after: oldContents [
 ]
 
 { #category : 'completion' }
-NTTextLinks >> newContactLinkChooser [
-	"Answer a chooser of the contacts, by name"
+NTTextLinks >> moveSelectionOf: aList by: anInteger [
 
-	^ (NTLinkChooser newApplication: self application)
-		  title: 'Link to contact' placeholder: 'Filter the contacts';
-		  items: [ self contactsRepository contacts ]
+	aList items ifEmpty: [ ^ self ].
+	aList selectIndex: ((aList selection selectedIndex + anInteger max: 1) min: aList items size)
+]
+
+{ #category : 'completion' }
+NTTextLinks >> newContactLinkChooser [
+	"Answer a filtering list of the contacts. The filter matches the shown string: name and organisation"
+
+	^ self
+		  newFilteringListOf: self contactsRepository contacts asArray
 		  display: [ :contact | self displayStringOfContact: contact ]
-		  search: [ :contact | { contact name. contact id. contact organisation } , (contact emails collect: [ :each | each value ] as: Array) ];
-		  yourself
+		  placeholder: 'Filter the contacts'
+]
+
+{ #category : 'completion' }
+NTTextLinks >> newFilteringListOf: items display: aBlock placeholder: aString [
+	"Answer a Spec filtering list of items, matching any part of the shown string, ignoring case; Up and Down in the filter move the selection, which starts on the first item"
+
+	| chooser list |
+	chooser := SpFilteringListPresenter newApplication: self application.
+	list := chooser listPresenter.
+	chooser
+		display: aBlock;
+		items: items.
+	chooser filterInputPresenter
+		placeholder: aString;
+		whenTextChangedDo: [ list items ifNotEmpty: [ list selectIndex: 1 ] ];
+		addShortcutWith: [ :action |
+				action
+					shortcutKey: KeyboardKey down asKeyCombination;
+					action: [ self moveSelectionOf: list by: 1 ] ];
+		addShortcutWith: [ :action |
+				action
+					shortcutKey: KeyboardKey up asKeyCombination;
+					action: [ self moveSelectionOf: list by: -1 ] ].
+	list items ifNotEmpty: [ list selectIndex: 1 ].
+	^ chooser
 ]
 
 { #category : 'completion' }
@@ -250,18 +280,33 @@ NTTextLinks >> newLinkChooserFor: aLinkClass [
 
 { #category : 'completion' }
 NTTextLinks >> newTaskLinkChooser [
-	"Answer a chooser of the task lists: open ones first, then by title"
+	"Answer a filtering list of the task lists: open ones first, then by title. The filter matches the shown string: title, id and project"
 
-	^ (NTLinkChooser newApplication: self application)
-		  title: 'Link to task list' placeholder: 'Filter the task lists';
-		  items: [
-			  self tasksRepository tasks asArray sort: [ :a :b |
-					  a isOpen = b isOpen
-						  ifTrue: [ a title asLowercase <= b title asLowercase ]
-						  ifFalse: [ a isOpen ] ] ]
+	^ self
+		  newFilteringListOf: (self tasksRepository tasks asArray sort: [ :a :b |
+					   a isOpen = b isOpen
+						   ifTrue: [ a title asLowercase <= b title asLowercase ]
+						   ifFalse: [ a isOpen ] ])
 		  display: [ :task | self displayStringOfTask: task ]
-		  search: [ :task | { task id. task title. task project } ];
-		  yourself
+		  placeholder: 'Filter the task lists'
+]
+
+{ #category : 'completion' }
+NTTextLinks >> openChooser: aChooser title: aString then: aBlock [
+	"Open aChooser, a filtering list, as a dialog: Enter in the filter, a double click or Ok give the selected item to aBlock and close the dialog"
+
+	| dialog |
+	dialog := aChooser asDialogWindow
+		          title: aString;
+		          initialExtent: 400 @ 320;
+		          okAction: [ :window |
+				          window close.
+				          aChooser selectedItem ifNotNil: [ :item | aBlock value: item ] ];
+		          whenOpenedDo: [ aChooser filterInputPresenter takeKeyboardFocus ];
+		          yourself.
+	aChooser filterInputPresenter whenSubmitDo: [ :text | dialog triggerOkAction ].
+	aChooser whenActivatedDo: [ :selection | dialog triggerOkAction ].
+	dialog open
 ]
 
 { #category : 'opening' }
@@ -318,18 +363,20 @@ NTTextLinks >> openWaitingLink: aWaitingLink [
 NTTextLinks >> requestLink: aLinkClass [
 	"Choose what to link to and insert the link at the cursor (menu Link to task list…, Link to contact…)"
 
-	(self newLinkChooserFor: aLinkClass)
-		whenChosenDo: [ :item | self insertLink: aLinkClass to: item ];
-		openDialog
+	self
+		openChooser: (self newLinkChooserFor: aLinkClass)
+		title: aLinkClass chooserTitle
+		then: [ :item | self insertLink: aLinkClass to: item ]
 ]
 
 { #category : 'completion' }
 NTTextLinks >> requestLinkCompletion: aLinkClass [
 	"The ( of a link was just typed: choose what to complete the link with"
 
-	(self newLinkChooserFor: aLinkClass)
-		whenChosenDo: [ :item | self completeLink: aLinkClass with: item ];
-		openDialog
+	self
+		openChooser: (self newLinkChooserFor: aLinkClass)
+		title: aLinkClass chooserTitle
+		then: [ :item | self completeLink: aLinkClass with: item ]
 ]
 
 { #category : 'initialization' }

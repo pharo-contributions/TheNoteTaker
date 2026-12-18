@@ -121,6 +121,15 @@ NTTaskEditorPresenterTest >> testEnterInTheNameRenamesTheList [
 	self assert: ((self fileOf: task) includesSubstring: '"title" : "Fix the CI"')
 ]
 
+{ #category : 'tests - project' }
+NTTaskEditorPresenterTest >> testFittingClosedChooserDoesNothing [
+	"The chooser can be closed between its opening and its fitting, by a change of focus: fitting it then does nothing"
+
+	| completion |
+	completion := EntryCompletion new.
+	self assert: (completion fitChooserNextTo: RubTextFieldMorph new) identicalTo: completion
+]
+
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testFreeTextIsKeptAroundTheItems [
 
@@ -371,6 +380,25 @@ NTTaskEditorPresenterTest >> testSavedBlockIsCalled [
 	self assert: saved equals: task
 ]
 
+{ #category : 'tests - project' }
+NTTaskEditorPresenterTest >> testShowingTaskOpensNoProjectCompletion [
+	"Showing a task sets its project in the field: only typing in the field asks the completion"
+
+	| asked editor |
+	asked := OrderedCollection new.
+	(repository newTaskTitled: 'Other') project: 'Pharo'.
+	editor := NTTaskEditorPresenter newApplication: application model: nil.
+	editor repository: repository.
+	editor projectInput entryCompletion dataSourceBlock: [ :text |
+			asked add: text.
+			#(  ) ].
+	editor open.
+	editor model: ((repository newTaskTitled: 'Release')
+			 project: 'Ph';
+			 yourself).
+	self assertEmpty: asked
+]
+
 { #category : 'tests' }
 NTTaskEditorPresenterTest >> testShowsTask [
 
@@ -476,7 +504,7 @@ NTTaskEditorPresenterTest >> testValidTextIsApplied [
 	self assert: task items second due equals: (self nov: 20).
 	self assert: task fileReference equals: file.
 	self assert: ((self fileOf: task) includesSubstring: '- [ ] b @due(2026-11-20)').
-	self assert: editor errorLabel label isEmpty
+	self assertEmpty: editor errorLabel label
 ]
 
 { #category : 'tests - links' }
@@ -492,9 +520,9 @@ NTTaskEditorPresenterTest >> testWithoutTask [
 
 	| editor |
 	editor := self editorOn: nil.
-	self assert: editor titleInput text isEmpty.
-	self assert: editor projectInput text isEmpty.
-	self assert: editor statusLabel label isEmpty.
+	self assertEmpty: editor titleInput text.
+	self assertEmpty: editor projectInput text.
+	self assertEmpty: editor statusLabel label.
 	self assert: editor titleInput isEnabled
 ]
 

@@ -32,7 +32,7 @@ NT3NoteEditorPresenter example open
 ## Links
 
 A note links to a task list with `@task(id)` and to a contact with `@contact(id)` or `@waitingOthers(id)` (`NTLink`). An `NTTextLinks` on the text editor does the work, shared with the text of the task lists.
-- Typing `@task(` or `@contact(` opens a chooser (`NTLinkChooser`); the item chosen completes the link.
+- Typing `@task(` or `@contact(` opens a chooser (an `SpFilteringListPresenter`, see `NTTextLinks>>#openChooser:title:then:`); the item chosen completes the link.
 - The menu has Link to task list…, Link to contact… (insert a link at the cursor) and Open link (the link under the cursor).
 - Links are underlined, in orange when what they link to is missing; Cmd+click on one opens it.
 - Opening a link gives its task list to the block of `whenTaskLinkOpenedDo:`, or its contact to the block of `whenContactLinkOpenedDo:`; the note taker then shows it in its pane. An unknown task list is said; an unknown contact is offered to be created.

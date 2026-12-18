@@ -46,17 +46,15 @@ NTTextLinksTest >> testCompletingAContactLinkWritesTheIdOfTheContact [
 { #category : 'tests - completion' }
 NTTextLinksTest >> testContactLinkChooserFiltersAndChooses [
 
-	| chooser chosen marcus |
+	| chooser marcus |
 	marcus := contacts newContactNamed: 'Marcus Denker'.
 	marcus organisation: 'Inria'.
 	contacts newContactNamed: 'Anne Dupont'.
 	chooser := links newLinkChooserFor: NTContactLink.
-	self assert: chooser itemList items size equals: 2.
-	chooser whenChosenDo: [ :contact | chosen := contact ].
-	chooser filter: 'inria'.
-	self assert: chooser itemList items asArray equals: { marcus }.
-	chooser choose.
-	self assert: chosen identicalTo: marcus
+	self assert: chooser listPresenter items size equals: 2.
+	chooser applyFilter: 'inria'.
+	self assert: chooser listPresenter items asArray equals: { marcus }.
+	self assert: chooser selectedItem identicalTo: marcus
 ]
 
 { #category : 'tests - decorating' }
@@ -160,15 +158,13 @@ NTTextLinksTest >> testOpenWaitingLinkOfSomeoneElseDoesNothing [
 { #category : 'tests - completion' }
 NTTextLinksTest >> testTaskLinkChooserFiltersAndChooses [
 
-	| chooser chosen week |
+	| chooser week |
 	week := tasks newTaskTitled: 'Week'.
 	tasks newTaskTitled: 'Paper'.
 	chooser := links newLinkChooserFor: NTTaskLink.
-	chooser whenChosenDo: [ :task | chosen := task ].
-	chooser filter: 'WE'.
-	self assert: chooser itemList items asArray equals: { week }.
-	chooser choose.
-	self assert: chosen identicalTo: week
+	chooser applyFilter: 'WE'.
+	self assert: chooser listPresenter items asArray equals: { week }.
+	self assert: chooser selectedItem identicalTo: week
 ]
 
 { #category : 'tests - completion' }
