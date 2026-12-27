@@ -18,7 +18,7 @@ NTContactRepository instanceInMemory
 ## Usage
 
 1. The note taker creates me on its contacts folder (`NTContactRepository class>>#on:`).
-2. `newContactNamed:` creates and saves a contact; `save:` writes a changed contact; `remove:` deletes one and its file; `reload` reads the folder again.
+2. `newContactNamed:` creates and saves a contact; `save:` writes a changed contact; `remove:` takes one out and moves its file to the trash folder, `restore:` brings it back; `reload` reads the folder again.
 3. `contacts` answers the contacts sorted by name, ignoring case; `contactWithId:` finds the contact of a link.
 
 Saving a contact whose file belongs to another folder raises `NTContactFolderError`.
@@ -72,6 +72,12 @@ NTContactRepository class >> on: aFolderReference [
 		  yourself
 ]
 
+{ #category : 'accessing' }
+NTContactRepository class >> trashFolderName [
+
+	^ '.trash'
+]
+
 { #category : 'contacts' }
 NTContactRepository >> contactNamedAs: aContact [
 	"Answer my contact with the name of aContact, or nil. When several have it, prefer one sharing a phone or an email with aContact"
@@ -94,6 +100,53 @@ NTContactRepository >> contacts [
 	"Answer my contacts sorted by name, ignoring case"
 
 	^ self loadedContacts asArray sort: [ :a :b | a name asLowercase <= b name asLowercase ]
+]
+
+{ #category : 'private' }
+NTContactRepository >> contactsLinkedTo: aContact in: contactsByKey [
+	"Answer aContact and the contacts reached from it through shared keys"
+
+	| linked toVisit |
+	linked := IdentitySet with: aContact.
+	toVisit := OrderedCollection with: aContact.
+	[ toVisit isEmpty ] whileFalse: [
+			toVisit removeFirst matchingKeys do: [ :key |
+					(contactsByKey at: key) do: [ :each |
+							(linked includes: each) ifFalse: [
+									linked add: each.
+									toVisit add: each ] ] ] ].
+	^ linked
+]
+
+{ #category : 'finding' }
+NTContactRepository >> contactsWithoutOrganisation [
+
+	^ self contacts select: [ :each | each organisation isEmpty ]
+]
+
+{ #category : 'finding' }
+NTContactRepository >> contactsWithoutPhoneAndEmail [
+
+	^ self contacts select: [ :each | each phones isEmpty and: [ each emails isEmpty ] ]
+]
+
+{ #category : 'finding' }
+NTContactRepository >> duplicateGroups [
+	"Answer the groups of contacts sharing a name, an email or a phone, each sorted by name. Sharing is followed: when B shares an email with A and a phone with C, the three are one group"
+
+	| contactsByKey seen groups |
+	contactsByKey := Dictionary new.
+	self contacts do: [ :contact |
+		contact matchingKeys do: [ :key | (contactsByKey at: key ifAbsentPut: [ OrderedCollection new ]) add: contact ] ].
+	seen := IdentitySet new.
+	groups := OrderedCollection new.
+	self contacts do: [ :contact |
+			(seen includes: contact) ifFalse: [
+					| group |
+					group := self contactsLinkedTo: contact in: contactsByKey.
+					seen addAll: group.
+					group size > 1 ifTrue: [ groups add: (group asArray sort: [ :a :b | a name asLowercase <= b name asLowercase ]) ] ] ].
+	^ groups
 ]
 
 { #category : 'accessing' }
@@ -166,6 +219,14 @@ NTContactRepository >> loadedContacts [
 	^ contacts
 ]
 
+{ #category : 'private' }
+NTContactRepository >> move: aContact to: aFileReference [
+	"moveTo: changes its receiver into aFileReference: send it to a copy, others may hold the reference"
+
+	aContact fileReference copy moveTo: aFileReference.
+	aContact fileReference: aFileReference
+]
+
 { #category : 'contacts' }
 NTContactRepository >> newContactNamed: aString [
 
@@ -204,18 +265,16 @@ NTContactRepository >> newContactWithId: aString [
 
 { #category : 'private' }
 NTContactRepository >> newFileFor: aContact [
-	"Answer an unused file named after the id of aContact, adding -2, -3... when the name is taken"
+	"Answer an unused file of my folder, named after the id of aContact"
 
-	| file counter |
-	file := folder / (aContact id , self class contactFileSuffix).
-	counter := 1.
-	[ self isFileTaken: file ] whileTrue: [
-			counter := counter + 1.
-			file := folder / ('{1}-{2}{3}' format: {
-					         aContact id.
-					         counter.
-					         self class contactFileSuffix }) ].
-	^ file
+	^ self unusedFileFor: aContact in: folder
+]
+
+{ #category : 'finding' }
+NTContactRepository >> possibleDuplicates [
+	"Answer the contacts that may be the same person as another one, those of a group following each other"
+
+	^ self duplicateGroups flatCollect: [ :group | group ] as: Array
 ]
 
 { #category : 'contacts' }
@@ -227,10 +286,24 @@ NTContactRepository >> reload [
 
 { #category : 'contacts' }
 NTContactRepository >> remove: aContact [
-	"Delete aContact and its file"
+	"Take aContact out of the address book and move its file to the trash folder: restore: brings it back"
 
-	aContact fileReference ifNotNil: [ :file | file ensureDelete ].
+	aContact fileReference ifNotNil: [ :file |
+		file exists ifTrue: [ self move: aContact to: (self unusedFileFor: aContact in: self trashFolder ensureCreateDirectory) ] ].
 	self loadedContacts remove: aContact ifAbsent: [ nil ]
+]
+
+{ #category : 'contacts' }
+NTContactRepository >> restore: aContact [
+	"Bring back aContact, removed before. It gets another id when a contact took its id meanwhile"
+
+	| id |
+	id := self uniqueIdFor: aContact id.
+	self move: aContact to: (self newFileFor: aContact).
+	self loadedContacts add: aContact.
+	id = aContact id ifTrue: [ ^ self ].
+	aContact id: id.
+	self save: aContact
 ]
 
 { #category : 'contacts' }
@@ -254,6 +327,13 @@ NTContactRepository >> save: aContact at: aDateAndTime [
 	aContact fileReference writeStreamDo: [ :stream | stream nextPutAll: (NTContactWriter write: aContact) ]
 ]
 
+{ #category : 'accessing' }
+NTContactRepository >> trashFolder [
+	"The folder of the removed contacts. Only the files next to it are read as contacts"
+
+	^ folder / self class trashFolderName
+]
+
 { #category : 'ids' }
 NTContactRepository >> uniqueIdFor: aString [
 	"Answer aString, or aString followed by -2, -3... when another contact has this id"
@@ -273,4 +353,20 @@ NTContactRepository >> unreadableFiles [
 
 	self loadedContacts.
 	^ unreadableFiles
+]
+
+{ #category : 'private' }
+NTContactRepository >> unusedFileFor: aContact in: aFolder [
+	"Answer an unused file of aFolder named after the id of aContact, adding -2, -3... when the name is taken"
+
+	| file counter |
+	file := aFolder / (aContact id , self class contactFileSuffix).
+	counter := 1.
+	[ self isFileTaken: file ] whileTrue: [
+			counter := counter + 1.
+			file := aFolder / ('{1}-{2}{3}' format: {
+					         aContact id.
+					         counter.
+					         self class contactFileSuffix }) ].
+	^ file
 ]

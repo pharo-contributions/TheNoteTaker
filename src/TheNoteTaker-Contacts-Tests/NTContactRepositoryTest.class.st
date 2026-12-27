@@ -22,6 +22,17 @@ NTContactRepositoryTest >> contactNamed: aString email: anEmail [
 	^ contact
 ]
 
+{ #category : 'helpers' }
+NTContactRepositoryTest >> savedContactNamed: aString email: anEmail phone: aPhone [
+
+	| contact |
+	contact := repository newContactNamed: aString.
+	anEmail ifNotNil: [ contact addEmail: anEmail label: 'work' ].
+	aPhone ifNotNil: [ contact addPhone: aPhone label: 'work' ].
+	repository save: contact.
+	^ contact
+]
+
 { #category : 'running' }
 NTContactRepositoryTest >> setUp [
 
@@ -57,6 +68,26 @@ NTContactRepositoryTest >> testContactsAreSortedByName [
 	repository newContactNamed: 'anne Dupont'.
 	repository newContactNamed: 'Bob'.
 	self assert: (repository contacts collect: [ :each | each name ] as: Array) equals: #( 'anne Dupont' 'Bob' 'Marcus Denker' )
+]
+
+{ #category : 'tests - finding' }
+NTContactRepositoryTest >> testContactsWithoutOrganisation [
+
+	| anne marcus |
+	marcus := repository newContactNamed: 'Marcus'.
+	marcus organisation: 'Inria'.
+	anne := repository newContactNamed: 'Anne'.
+	self assert: repository contactsWithoutOrganisation equals: { anne }
+]
+
+{ #category : 'tests - finding' }
+NTContactRepositoryTest >> testContactsWithoutPhoneAndEmail [
+
+	| anne |
+	self savedContactNamed: 'Marcus' email: 'marcus@inria.fr' phone: nil.
+	self savedContactNamed: 'Paul' email: nil phone: '0611111111'.
+	anne := self savedContactNamed: 'Anne' email: nil phone: nil.
+	self assert: repository contactsWithoutPhoneAndEmail equals: { anne }
 ]
 
 { #category : 'tests - importing' }
@@ -246,14 +277,82 @@ NTContactRepositoryTest >> testOtherFilesOfTheFolderAreIgnored [
 	self assertEmpty: repository unreadableFiles
 ]
 
-{ #category : 'tests - removing' }
-NTContactRepositoryTest >> testRemoveDeletesTheFile [
+{ #category : 'tests - finding' }
+NTContactRepositoryTest >> testPossibleDuplicatesFollowTheLinksBetweenContacts [
+	"B shares an email with A and a phone with C"
 
-	| contact |
+	self savedContactNamed: 'A' email: 'a@inria.fr' phone: nil.
+	self savedContactNamed: 'B' email: 'a@inria.fr' phone: '0611111111'.
+	self savedContactNamed: 'C' email: nil phone: '0611111111'.
+	self savedContactNamed: 'D' email: nil phone: nil.
+	self
+		assert: (repository duplicateGroups collect: [ :group | group collect: [ :each | each name ] as: Array ] as: Array)
+		equals: #( #( 'A' 'B' 'C' ) )
+]
+
+{ #category : 'tests - finding' }
+NTContactRepositoryTest >> testPossibleDuplicatesShareANameAPhoneOrAnEmail [
+	"The contacts of a group follow each other. A national and an international number are the same"
+
+	| marcus denker anne dupont |
+	marcus := self savedContactNamed: 'Marcus' email: 'marcus@inria.fr' phone: nil.
+	self savedContactNamed: 'Paul' email: 'paul@inria.fr' phone: '+33 6 99 99 99 99'.
+	denker := self savedContactNamed: 'Denker' email: 'Marcus@inria.fr' phone: nil.
+	anne := self savedContactNamed: 'Anne' email: nil phone: '06 11 11 11 11'.
+	dupont := self savedContactNamed: 'Zoe' email: nil phone: '+33 6 11 11 11 11'.
+	self assert: repository possibleDuplicates asArray equals: {
+			anne.
+			dupont.
+			denker.
+			marcus }
+]
+
+{ #category : 'tests - removing' }
+NTContactRepositoryTest >> testRemoveKeepsEachFileOfTheSameNameInTheTrash [
+
+	2 timesRepeat: [ repository remove: (repository newContactNamed: 'Marcus Denker') ].
+	self assert: repository trashFolder files size equals: 2
+]
+
+{ #category : 'tests - removing' }
+NTContactRepositoryTest >> testRemoveMovesTheFileToTheTrash [
+
+	| contact file |
+	contact := repository newContactNamed: 'Marcus Denker'.
+	file := contact fileReference.
+	repository remove: contact.
+	self deny: file exists.
+	self assert: contact fileReference parent equals: repository trashFolder.
+	self assert: contact fileReference exists.
+	self assertEmpty: repository contacts.
+	self assertEmpty: (NTContactRepository on: repository folder) contacts
+]
+
+{ #category : 'tests - removing' }
+NTContactRepositoryTest >> testRestoreBringsTheContactBack [
+
+	| contact file |
+	contact := self savedContactNamed: 'Marcus Denker' email: 'marcus@inria.fr' phone: nil.
+	file := contact fileReference.
+	repository remove: contact.
+	repository restore: contact.
+	self assert: repository contacts equals: { contact }.
+	self assert: contact fileReference equals: file.
+	self assertEmpty: repository trashFolder files.
+	self assert: ((NTContactRepository on: repository folder) contactWithId: 'marcus-denker') emails size equals: 1
+]
+
+{ #category : 'tests - removing' }
+NTContactRepositoryTest >> testRestoreGivesAnotherIdWhenItWasTakenMeanwhile [
+
+	| contact other |
 	contact := repository newContactNamed: 'Marcus Denker'.
 	repository remove: contact.
-	self deny: contact fileReference exists.
-	self assertEmpty: repository contacts
+	other := repository newContactNamed: 'Marcus Denker'.
+	repository restore: contact.
+	self assert: contact id equals: 'marcus-denker-2'.
+	self assert: other id equals: 'marcus-denker'.
+	self assert: (NTContactRepository on: repository folder) contacts size equals: 2
 ]
 
 { #category : 'tests - errors' }

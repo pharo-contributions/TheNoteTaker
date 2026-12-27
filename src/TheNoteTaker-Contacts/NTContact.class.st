@@ -281,6 +281,29 @@ NTContact >> lastModificationDate: aDateAndTime [
 	lastModificationDate := aDateAndTime
 ]
 
+{ #category : 'testing' }
+NTContact >> matches: aString [
+	"Answer whether my name, my organisation or one of my emails includes aString, ignoring case"
+
+	^ {
+		  self name.
+		  organisation } , (emails collect: [ :each | each value ] as: Array) anySatisfy: [ :each |
+		  each includesSubstring: aString caseSensitive: false ]
+]
+
+{ #category : 'comparing' }
+NTContact >> matchingKeys [
+	"Answer the texts I may share with a contact that is the same person: my name, emails and phones, written in one way. Only the last 9 digits of a phone count: 06 11 11 11 11 is +33 6 11 11 11 11"
+
+	| keys |
+	keys := Set new.
+	self name substrings ifNotEmpty: [ :words | keys add: 'name ' , (' ' join: words) asLowercase ].
+	emails do: [ :each | each value trimBoth ifNotEmpty: [ :email | keys add: 'email ' , email asLowercase ] ].
+	phones do: [ :each |
+		(each value select: [ :char | char isDigit ]) ifNotEmpty: [ :digits | keys add: 'phone ' , (digits last: (digits size min: 9)) ] ].
+	^ keys
+]
+
 { #category : 'accessing' }
 NTContact >> name [
 	"Answer the name shown for me: my display name when it is set, otherwise my given name then my family name"

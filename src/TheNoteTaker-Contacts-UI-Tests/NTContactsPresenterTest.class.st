@@ -24,6 +24,13 @@ NTContactsPresenterTest >> fileOf: aCollection [
 ]
 
 { #category : 'helpers' }
+NTContactsPresenterTest >> manageIn: aPresenter do: aBlock [
+	"Evaluate aBlock with the presenter of the window that manages the contacts, then close it"
+
+	SpWindowSimulateOpenModal value: [ :window | aBlock value: window presenter ] during: [ aPresenter manageButton click ]
+]
+
+{ #category : 'helpers' }
 NTContactsPresenterTest >> namesIn: aPresenter [
 
 	^ aPresenter contactList items collect: [ :each | each name ] as: Array
@@ -52,6 +59,18 @@ NTContactsPresenterTest >> tearDown [
 	super tearDown
 ]
 
+{ #category : 'tests - managing' }
+NTContactsPresenterTest >> testActivatedContactIsShownInTheForm [
+
+	| presenter marcus |
+	marcus := repository newContactNamed: 'Marcus Denker'.
+	presenter := self presenter.
+	presenter searchInput text: 'Anne'.
+	self manageIn: presenter do: [ :manager | manager openContact: marcus ].
+	self assert: presenter selectedContact identicalTo: marcus.
+	self assert: presenter isShowingEditor
+]
+
 { #category : 'tests - deleting' }
 NTContactsPresenterTest >> testDeleteRemovesTheSelectedContact [
 
@@ -60,9 +79,25 @@ NTContactsPresenterTest >> testDeleteRemovesTheSelectedContact [
 	presenter := self presenter.
 	presenter selectContact: marcus.
 	presenter deleteSelectedContact.
-	self deny: marcus fileReference exists.
+	self assertEmpty: repository contacts.
 	self assertEmpty: presenter contactList items.
 	self deny: presenter isShowingEditor
+]
+
+{ #category : 'tests - managing' }
+NTContactsPresenterTest >> testDeletedContactsAreGoneFromTheListWhenGoingBack [
+	"The form shows none of them: its next save would write the file again"
+
+	| presenter marcus |
+	marcus := repository newContactNamed: 'Marcus Denker'.
+	repository newContactNamed: 'Anne Dupont'.
+	presenter := self presenter.
+	presenter selectContact: marcus.
+	self manageIn: presenter do: [ :manager |
+			manager contactTable selectItems: { marcus }.
+			manager deleteButton click ].
+	self assert: (self namesIn: presenter) equals: #( 'Anne Dupont' ).
+	self assert: presenter editor model isNil
 ]
 
 { #category : 'tests - editing' }
@@ -168,6 +203,18 @@ NTContactsPresenterTest >> testListShowsTheContactsSortedByName [
 	repository newContactNamed: 'Marcus Denker'.
 	repository newContactNamed: 'Anne Dupont'.
 	self assert: (self namesIn: self presenter) equals: #( 'Anne Dupont' 'Marcus Denker' )
+]
+
+{ #category : 'tests - managing' }
+NTContactsPresenterTest >> testManagingSavesTheFormFirst [
+
+	| presenter marcus organisation |
+	marcus := repository newContactNamed: 'Marcus Denker'.
+	presenter := self presenter.
+	presenter selectContact: marcus.
+	presenter editor organisationInput text: 'Inria'.
+	self manageIn: presenter do: [ :manager | organisation := manager contactTable items first organisation ].
+	self assert: organisation equals: 'Inria'
 ]
 
 { #category : 'tests - creating' }

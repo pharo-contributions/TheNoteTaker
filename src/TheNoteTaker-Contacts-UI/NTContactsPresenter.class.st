@@ -19,7 +19,7 @@ NTContactsPresenter exampleInMemory
 
 `NT3NoteTakerPresenter>>#showContacts` creates me on the first use of the contacts pane, on `NT3Application>>#contactsRepository`, and keeps me. Before another pane is shown, it asks me to save what is edited in my form (`applyChanges`, sent by `NT3NoteTakerPresenter>>#leaveShownPane`).
 
-The buttons below the list import the contacts of a vCard file (`NTVCardReader`, then `NTContactRepository>>import:`, which gives a contact already there its missing phones and emails) and export the contacts shown, those the search keeps, as vCards 3.0 (`NTVCardWriter`).
+The buttons below the list import the contacts of a vCard file (`NTVCardReader`, then `NTContactRepository>>import:`, which gives a contact already there its missing phones and emails) and export the contacts shown, those the search keeps, as vCards 3.0 (`NTVCardWriter`). The last one opens the table that manages several contacts at once (`NTContactsManagerPresenter`).
 "
 Class {
 	#name : 'NTContactsPresenter',
@@ -34,7 +34,8 @@ Class {
 		'detailLayout',
 		'isRefreshing',
 		'importButton',
-		'exportButton'
+		'exportButton',
+		'manageButton'
 	],
 	#category : 'TheNoteTaker-Contacts-UI',
 	#package : 'TheNoteTaker-Contacts-UI'
@@ -67,13 +68,6 @@ NTContactsPresenter >> connectPresenters [
 	contactList whenSelectionChangedDo: [ :selection | self contactSelected: selection selectedItem ].
 	searchInput whenTextChangedDo: [ self refreshKeeping: self selectedContact ].
 	editor whenContactSavedDo: [ :contact | self refreshKeeping: contact ]
-]
-
-{ #category : 'private' }
-NTContactsPresenter >> contact: aContact matches: aString [
-
-	^ ({ aContact name. aContact organisation } , (aContact emails collect: [ :each | each value ] as: Array)) anySatisfy: [ :each |
-		  each includesSubstring: aString caseSensitive: false ]
 ]
 
 { #category : 'accessing' }
@@ -124,6 +118,7 @@ NTContactsPresenter >> defaultLayout [
 						    add: deleteButton width: 32;
 						    add: importButton width: 32;
 						    add: exportButton width: 32;
+						    add: manageButton width: 32;
 						    yourself)
 				   withConstraints: [ :constraints | constraints height: 28 ];
 				   yourself);
@@ -155,11 +150,18 @@ NTContactsPresenter >> editor [
 ]
 
 { #category : 'vcard' }
-NTContactsPresenter >> exportTo: aFileReference [
-	"Write the contacts shown, those the search keeps, as vCards 3.0 in aFileReference"
+NTContactsPresenter >> export: aCollection to: aFileReference [
+	"Write the contacts of aCollection as vCards 3.0 in aFileReference"
 
 	aFileReference ensureDelete.
-	aFileReference writeStreamDo: [ :stream | stream nextPutAll: (NTVCardWriter write: self shownContacts) ]
+	aFileReference writeStreamDo: [ :stream | stream nextPutAll: (NTVCardWriter write: aCollection) ]
+]
+
+{ #category : 'vcard' }
+NTContactsPresenter >> exportTo: aFileReference [
+	"Write the contacts shown, those the search keeps"
+
+	self export: self shownContacts to: aFileReference
 ]
 
 { #category : 'vcard' }
@@ -182,9 +184,34 @@ NTContactsPresenter >> importFile: aFileReference [
 ]
 
 { #category : 'initialization' }
-NTContactsPresenter >> initializePresenters [
+NTContactsPresenter >> initializeButtons [
 
+	deleteButton := self newButton
+		                icon: (self iconNamed: #remove);
+		                help: 'Delete the selected contact';
+		                action: [ self requestDeleteSelectedContact ];
+		                yourself.
+	importButton := self newButton
+		                icon: (self iconNamed: #smallOpen);
+		                help: 'Import…: add the contacts of a vCard file';
+		                action: [ self requestImport ];
+		                yourself.
+	exportButton := self newButton
+		                icon: (self iconNamed: #smallExport);
+		                help: 'Export…: write the contacts shown in a vCard file';
+		                action: [ self requestExport ];
+		                yourself.
+	manageButton := self newButton
+		                icon: (self iconNamed: #table);
+		                help: 'Manage…: show the contacts in a table, to delete or export several at once';
+		                action: [ self manageContacts ];
+		                yourself
+]
+
+{ #category : 'initialization' }
+NTContactsPresenter >> initializePresenters [
 	"creating a contact happens only here: the form on the right only edits the selected one"
+
 	newContactInput := self newTextInput
 		                   placeholder: 'New contact…';
 		                   help: 'Type the name of a new contact, then Enter creates it';
@@ -195,21 +222,7 @@ NTContactsPresenter >> initializePresenters [
 	searchInput := self newSearchInput
 		               placeholder: 'Search the contacts';
 		               yourself.
-	deleteButton := self newButton
-		                icon: (self iconNamed: #remove);
-		                help: 'Delete the selected contact';
-		                action: [ self requestDeleteSelectedContact ];
-		                yourself.
-	importButton := self newButton
-		                icon: (self iconNamed: #smallOpen);
-		                help: 'Import…: add the new contacts of a vCard file';
-		                action: [ self requestImport ];
-		                yourself.
-	exportButton := self newButton
-		                icon: (self iconNamed: #smallExport);
-		                help: 'Export…: write the contacts shown in a vCard file';
-		                action: [ self requestExport ];
-		                yourself.
+	self initializeButtons.
 	editor := self instantiate: NTContactEditorPresenter.
 	noContactHint := self newLabel
 		                 label: 'Select a contact, or type a name in New contact… to create one';
@@ -235,6 +248,25 @@ NTContactsPresenter >> isRefreshing [
 NTContactsPresenter >> isShowingEditor [
 
 	^ detailLayout children includes: editor
+]
+
+{ #category : 'accessing' }
+NTContactsPresenter >> manageButton [
+
+	^ manageButton
+]
+
+{ #category : 'managing' }
+NTContactsPresenter >> manageContacts [
+	"Open the table of the contacts, then show the contact opened from it, if any. The form is saved and shows no contact meanwhile: the table may delete the one it had. The window is modal, so that no contact is edited here while the table deletes it"
+
+	| manager |
+	self applyChanges.
+	self refreshKeeping: nil.
+	manager := self newManager.
+	manager openModal.
+	self refreshKeeping: nil.
+	manager openedContact ifNotNil: [ :contact | self selectContact: contact ]
 ]
 
 { #category : 'initialization' }
@@ -271,6 +303,14 @@ NTContactsPresenter >> newImportDialog [
 		  yourself
 ]
 
+{ #category : 'managing' }
+NTContactsPresenter >> newManager [
+
+	^ (self instantiate: NTContactsManagerPresenter on: self model)
+		  whenExportRequestedDo: [ :contacts | self requestExportOf: contacts ];
+		  yourself
+]
+
 { #category : 'private' }
 NTContactsPresenter >> refreshKeeping: aContactOrNil [
 	"Show the contacts again, with aContactOrNil selected when it is shown. The selection changes while the list is refilled: the form is left alone meanwhile, so that it is not filled again while being typed in"
@@ -296,13 +336,19 @@ NTContactsPresenter >> requestDeleteSelectedContact [
 
 { #category : 'vcard' }
 NTContactsPresenter >> requestExport [
-	"Choose a file and write the contacts shown in it, as vCards"
+
+	self requestExportOf: self shownContacts
+]
+
+{ #category : 'vcard' }
+NTContactsPresenter >> requestExportOf: aCollection [
+	"Choose a file and write the contacts of aCollection in it, as vCards"
 
 	self newExportDialog
 		okAction: [ :file |
-				self exportTo: file.
+				self export: aCollection to: file.
 				self inform: ('Exported {1} contacts to {2}.' format: {
-									 self shownContacts size.
+									 aCollection size.
 									 file basename }) ];
 		openModal
 ]
@@ -367,5 +413,5 @@ NTContactsPresenter >> shownContacts [
 
 	| search |
 	search := searchInput text asString trimBoth.
-	^ self model contacts select: [ :each | search isEmpty or: [ self contact: each matches: search ] ]
+	^ self model contacts select: [ :each | search isEmpty or: [ each matches: search ] ]
 ]
