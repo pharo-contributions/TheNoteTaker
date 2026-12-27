@@ -607,9 +607,9 @@ NT3NoteTakerPresenterTest >> testTabGoesFromTitleToProjectToTextWithTheTasks [
 	presenter showTasks.
 	editor := presenter tasksPane editor.
 	order := presenter allPresentersInFocusOrder.
-	title := order indexOf: editor titleInput.
+	title := order indexOf: editor header titleInput.
 	self assert: title > 0.
-	self assert: (order at: title + 1) identicalTo: editor projectInput.
+	self assert: (order at: title + 1) identicalTo: editor header projectInput.
 	self assert: (order at: title + 2) identicalTo: editor textPresenter.
 	self deny: (order includes: presenter noteList noteList)
 ]

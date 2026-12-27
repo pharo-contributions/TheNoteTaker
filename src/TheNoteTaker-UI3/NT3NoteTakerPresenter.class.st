@@ -94,6 +94,24 @@ NT3NoteTakerPresenter >> clearSearch [
 ]
 
 { #category : 'initialization' }
+NT3NoteTakerPresenter >> connectApplication [
+	"Follow the application until the window is closed (windowClosed)"
+
+	self application
+		whenNoteSavedDo: [ :note | self noteSaved: note ];
+		whenNotesFolderChangedDo: [ self updateSearch ]
+]
+
+{ #category : 'initialization' }
+NT3NoteTakerPresenter >> connectEditor [
+
+	editor
+		whenNoteEditedDo: [ :note | self noteEdited: note ];
+		whenTaskLinkOpenedDo: [ :task | self showTaskList: task ];
+		whenContactLinkOpenedDo: [ :contact | self showContact: contact ]
+]
+
+{ #category : 'initialization' }
 NT3NoteTakerPresenter >> connectFocus [
 	"Cmd+F goes back to the search bar from anywhere; Cmd+S saves the edited notes from the list and the tag bar too (the editor saves on Cmd+S itself); Tab goes from the search bar to the list, the tag bar and the editor"
 
@@ -109,15 +127,12 @@ NT3NoteTakerPresenter >> connectFocus [
 ]
 
 { #category : 'initialization' }
-NT3NoteTakerPresenter >> connectPanes [
+NT3NoteTakerPresenter >> connectNoteList [
 
 	noteList whenNoteSelectedDo: [ :note | self noteSelected: note ].
 	"deferred, so that the key press that activated the row is not typed into the editor"
 	noteList whenNoteActivatedDo: [ self defer: [ editor takeKeyboardFocus ] ].
-	editor whenNoteEditedDo: [ :note | self noteEdited: note ].
-	self application
-		whenNoteSavedDo: [ :note | self noteSaved: note ];
-		whenNotesFolderChangedDo: [ self updateSearch ]
+	noteList addNotesAction: tagsAction
 ]
 
 { #category : 'initialization' }
@@ -125,7 +140,9 @@ NT3NoteTakerPresenter >> connectPresenters [
 
 	self
 		connectSearch;
-		connectPanes;
+		connectNoteList;
+		connectEditor;
+		connectApplication;
 		connectFocus
 ]
 
@@ -249,40 +266,14 @@ NT3NoteTakerPresenter >> initializePresenters [
 	self initializePaneButtons.
 	noteList := self instantiate: NT3NoteListPresenter.
 	editor := self instantiate: NT3NoteEditorPresenter.
-	editor whenTaskLinkOpenedDo: [ :task | self showTaskList: task ].
-	editor whenContactLinkOpenedDo: [ :contact | self showContact: contact ].
-	notesPane := self newPresenter.
-	"the notes pane holds the search row: the tasks and contacts panes, shown instead, have their own search"
-	notesPane layout: (SpBoxLayout newTopToBottom
-			 spacing: 4;
-			 add: (SpBoxLayout newLeftToRight
-					  spacing: 4;
-					  add: searchInput;
-					  add: folderButton withConstraints: [ :constraints |
-							  constraints
-								  expand: false;
-								  width: 28 ];
-					  yourself)
-			 expand: false;
-			 add: (SpPanedLayout newLeftToRight
-					  positionOfSlider: 30 percent;
-					  add: noteList;
-					  add: editor;
-					  yourself);
-			 yourself).
+	notesPane := self newPresenter
+		             layout: self notesLayout;
+		             yourself.
+	"kept, to show another pane instead of the notes"
 	contentLayout := SpBoxLayout newTopToBottom
 		                 add: notesPane;
 		                 yourself.
-	tagsAction := SpAction new
-		              name: 'Tags…';
-		              description: 'Add or remove tags of the selected notes';
-		              shortcutKey: $t actionModifier;
-		              action: [ self editTagsOfSelectedNotes ];
-		              actionEnabled: [ noteList selectedNotes isNotEmpty ];
-		              yourself.
-	noteList addNotesAction: tagsAction.
-	self updateButtons.
-	self updateSearch
+	tagsAction := self newTagsAction
 ]
 
 { #category : 'initialization' }
@@ -328,7 +319,7 @@ NT3NoteTakerPresenter >> leaveShownPane [
 	"Save what is edited in the pane shown before another one is shown. Answer false when the pane must stay: the text of the tasks pane cannot be read, it shows the error"
 
 	self isShowingTasks ifTrue: [ ^ tasksPane applyPendingText ].
-	self isShowingContacts ifTrue: [ contactsPane editor applyChanges ].
+	self isShowingContacts ifTrue: [ contactsPane applyChanges ].
 	self isShowingNotes ifTrue: [ self application saveAll ].
 	^ true
 ]
@@ -338,6 +329,18 @@ NT3NoteTakerPresenter >> listedStateOf: aNote [
 	"Answer what the list shows of aNote that editing can change"
 
 	^ aNote ifNotNil: [ { aNote displayTitle. self application isUnsaved: aNote } ]
+]
+
+{ #category : 'initialization' }
+NT3NoteTakerPresenter >> newTagsAction [
+
+	^ SpAction new
+		  name: 'Tags…';
+		  description: 'Add or remove tags of the selected notes';
+		  shortcutKey: $t actionModifier;
+		  action: [ self editTagsOfSelectedNotes ];
+		  actionEnabled: [ noteList selectedNotes isNotEmpty ];
+		  yourself
 ]
 
 { #category : 'events' }
@@ -372,6 +375,29 @@ NT3NoteTakerPresenter >> noteSelected: aNote [
 	editor note ifNotNil: [ :previous | self application saveNote: previous ].
 	editor note: aNote.
 	listedState := self listedStateOf: aNote
+]
+
+{ #category : 'layout' }
+NT3NoteTakerPresenter >> notesLayout [
+	"The notes pane holds the search row: the tasks and contacts panes, shown instead, have their own search"
+
+	^ SpBoxLayout newTopToBottom
+		  spacing: 4;
+		  add: (SpBoxLayout newLeftToRight
+				   spacing: 4;
+				   add: searchInput;
+				   add: folderButton withConstraints: [ :constraints |
+						   constraints
+							   expand: false;
+							   width: 28 ];
+				   yourself)
+		  expand: false;
+		  add: (SpPanedLayout newLeftToRight
+				   positionOfSlider: 30 percent;
+				   add: noteList;
+				   add: editor;
+				   yourself);
+		  yourself
 ]
 
 { #category : 'accessing' }
@@ -570,6 +596,13 @@ NT3NoteTakerPresenter >> updateButtons [
 	folderButton help: (self isShowingTasks
 			 ifTrue: [ 'Open the tasks folder in the file browser' ]
 			 ifFalse: [ 'Open the notes folder in the file browser' ])
+]
+
+{ #category : 'initialization' }
+NT3NoteTakerPresenter >> updatePresenter [
+
+	self updateButtons.
+	self updateSearch
 ]
 
 { #category : 'search' }

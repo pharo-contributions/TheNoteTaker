@@ -109,6 +109,15 @@ NTTaskItemPresenterTest >> testEditOtherKeyValue [
 ]
 
 { #category : 'tests' }
+NTTaskItemPresenterTest >> testLinksArePlainTextWithoutRepositories [
+
+	| item |
+	item := NTTaskItem new.
+	item description: 'Ask @contact(marcus-denker) about @task(week)'.
+	self assertEmpty: (self presenterOn: item) links shownLinks
+]
+
+{ #category : 'tests' }
 NTTaskItemPresenterTest >> testOtherKeysListsUnknownKeysOnly [
 
 	| presenter |

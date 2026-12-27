@@ -74,7 +74,6 @@ Class {
 		'notesButton',
 		'newListInput',
 		'noListHint',
-		'editorHeader',
 		'topRow',
 		'isInWindow',
 		'contactRequestedBlock'
@@ -173,7 +172,7 @@ NTTasksPresenter >> createListFromInput [
 	self refreshKeeping: task.
 	editor model == task ifFalse: [ editor model: task ].
 	self showEditor.
-	editor textPresenter takeKeyboardFocus
+	editor takeKeyboardFocus
 ]
 
 { #category : 'layout' }
@@ -301,12 +300,6 @@ NTTasksPresenter >> editor [
 ]
 
 { #category : 'accessing' }
-NTTasksPresenter >> editorHeader [
-
-	^ editorHeader
-]
-
-{ #category : 'accessing' }
 NTTasksPresenter >> headerHolder [
 
 	^ headerHolder
@@ -314,8 +307,8 @@ NTTasksPresenter >> headerHolder [
 
 { #category : 'initialization' }
 NTTasksPresenter >> initializePresenters [
-
 	"the switch to the notes is a small icon button, as the switch to the tasks in the notes pane: the top row stays as low"
+
 	notesButton := self viewButtonIcon: #page help: 'Switch to notes' action: [ notesBlock ifNotNil: [ notesBlock value ] ].
 	viewsLabel := self newLabel.
 	viewsList := self newList
@@ -344,12 +337,8 @@ NTTasksPresenter >> initializePresenters [
 	editor := self instantiate: NTTaskEditorPresenter.
 	"the first model: of a presenter without model does not update it: give it one, so that each task selected is shown"
 	editor model: nil.
-	"the header of the editor (name, project, id) goes in my top row, after the Notes button; it is shown only while the editor is.
-	It is held by a presenter: a built layout accepts presenters, not layouts"
-	editor beHeaderOutside.
-	editorHeader := self newPresenter
-		                layout: editor headerLayout;
-		                yourself.
+	"the header of the editor (name, project, id) goes in my top row, after the Notes button; it is shown only while the editor is"
+	editor layout: editor layoutWithoutHeader.
 	noListHint := self newLabel
 		              label: 'Select a task list, or type a name in New task list… to create one';
 		              yourself.
@@ -633,7 +622,7 @@ NTTasksPresenter >> showDetail: aPresenter [
 		removeAll;
 		add: aPresenter.
 	headerHolder removeAll.
-	aPresenter == editor ifTrue: [ headerHolder add: editorHeader ]
+	aPresenter == editor ifTrue: [ headerHolder add: editor header ]
 ]
 
 { #category : 'private' }

@@ -213,6 +213,12 @@ NTContactEditorPresenter >> connectPresenters [
 	notesText eventHandler whenFocusLostDo: [ self applyChanges ]
 ]
 
+{ #category : 'api - focus' }
+NTContactEditorPresenter >> defaultKeyboardFocus [
+
+	^ givenNameInput
+]
+
 { #category : 'layout' }
 NTContactEditorPresenter >> defaultLayout [
 

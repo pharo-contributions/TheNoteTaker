@@ -18,6 +18,7 @@ I am the List tab of a task: a table of its items with a checkbox, a field to ad
 - `whenItemsChangedDo: aBlock`
 - `addItemTitled:`, `toggle: anItem`, `removeSelectedItem`, `moveSelectedItemUp`, `moveSelectedItemDown`
 - `selectItem:`, `selectedItem`
+- `itemLinks`, `updateItemLinks`: the links of the description of the selected item.
 
 See `NTTaskItemsPresenter class >> #exampleOnTask`.
 
@@ -118,6 +119,13 @@ NTTaskItemsPresenter >> initializePresenters [
 	upButton := self newButtonLabeled: 'Up' action: [ self moveSelectedItemUp ].
 	downButton := self newButtonLabeled: 'Down' action: [ self moveSelectedItemDown ].
 	itemPresenter := self instantiate: NTTaskItemPresenter
+]
+
+{ #category : 'links' }
+NTTaskItemsPresenter >> itemLinks [
+	"Answer the links of the description of the selected item"
+
+	^ itemPresenter links
 ]
 
 { #category : 'accessing' }
@@ -264,6 +272,12 @@ NTTaskItemsPresenter >> toggle: anItem [
 		ifFalse: [ anItem markDoneOn: Date today ].
 	self refreshTable.
 	self notifyChanged
+]
+
+{ #category : 'links' }
+NTTaskItemsPresenter >> updateItemLinks [
+
+	itemPresenter updateLinks
 ]
 
 { #category : 'updating' }

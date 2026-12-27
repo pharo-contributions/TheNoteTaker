@@ -22,8 +22,8 @@ NTTaskEditorPresenterTest >> testApplyProjectSaves [
 	| task editor |
 	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
-	editor projectInput text: '  Admin '.
-	editor applyProject.
+	editor header projectInput text: '  Admin '.
+	editor header applyProject.
 	self assert: task project equals: 'Admin'.
 	self assert: ((self fileOf: task) includesSubstring: '"project" : "Admin"')
 ]
@@ -39,7 +39,7 @@ NTTaskEditorPresenterTest >> testChangingTaskShowsTextPage [
 	editor model: other.
 	self deny: editor isOnListPage.
 	self assert: editor isEditingText.
-	self assert: editor titleInput text equals: 'Write paper'.
+	self assert: editor header titleInput text equals: 'Write paper'.
 	self assert: editor textPresenter text asString equals: (NTTaskWriter writeItemsOf: other)
 ]
 
@@ -91,10 +91,10 @@ NTTaskEditorPresenterTest >> testEmptyNameIsNotApplied [
 	| task editor |
 	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
-	editor titleInput text: '  '.
-	editor applyTitle.
+	editor header titleInput text: '  '.
+	editor header applyTitle.
 	self assert: task title equals: 'Fix CI'.
-	self assert: editor titleInput text equals: 'Fix CI'
+	self assert: editor header titleInput text equals: 'Fix CI'
 ]
 
 { #category : 'tests' }
@@ -103,8 +103,8 @@ NTTaskEditorPresenterTest >> testEmptyProjectRemovesProject [
 	| task editor |
 	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
-	editor projectInput text: ''.
-	editor applyProject.
+	editor header projectInput text: ''.
+	editor header applyProject.
 	self assert: task project isNil.
 	self deny: ((self fileOf: task) includesSubstring: '"project"')
 ]
@@ -115,8 +115,8 @@ NTTaskEditorPresenterTest >> testEnterInTheNameRenamesTheList [
 	| task editor |
 	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
-	editor titleInput text: 'Fix the CI'.
-	editor applyTitle.
+	editor header titleInput text: 'Fix the CI'.
+	editor header applyTitle.
 	self assert: task title equals: 'Fix the CI'.
 	self assert: ((self fileOf: task) includesSubstring: '"title" : "Fix the CI"')
 ]
@@ -159,7 +159,7 @@ NTTaskEditorPresenterTest >> testIdButtonAsksTheIdStartingWithTheCurrentOne [
 
 	| editor request |
 	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' )).
-	request := self requestOpenedBy: [ editor idButton click ].
+	request := self requestOpenedBy: [ editor header idButton click ].
 	self assert: request text equals: 'Fix CI'
 ]
 
@@ -168,7 +168,7 @@ NTTaskEditorPresenterTest >> testIdButtonSaysTheId [
 
 	| editor |
 	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' )).
-	self assert: (editor idButton help includesSubstring: 'Fix CI')
+	self assert: (editor header idButton help includesSubstring: 'Fix CI')
 ]
 
 { #category : 'tests - id' }
@@ -252,9 +252,9 @@ NTTaskEditorPresenterTest >> testLinksOfTheSelectedItemAreUnderlined [
 	editor showListPage.
 	items := editor itemsPresenter.
 	items selectItem: task items first.
-	self assert: (editor itemLinks shownLinks collect: [ :each | each key id ] as: Array) equals: #( 'marcus-denker' 'week' ).
+	self assert: (items itemLinks shownLinks collect: [ :each | each key id ] as: Array) equals: #( 'marcus-denker' 'week' ).
 	items selectItem: task items second.
-	self assertEmpty: editor itemLinks shownLinks
+	self assertEmpty: items itemLinks shownLinks
 ]
 
 { #category : 'tests - links' }
@@ -284,7 +284,7 @@ NTTaskEditorPresenterTest >> testNameIsEditable [
 
 	| editor |
 	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' )).
-	self assert: editor titleInput isEditable
+	self assert: editor header titleInput isEditable
 ]
 
 { #category : 'tests - links' }
@@ -306,7 +306,7 @@ NTTaskEditorPresenterTest >> testOpenedContactLinkOfAnItemIsPassedOn [
 	editor := self editorOn: (self newTask: 'Week' project: nil items: #( 'Call Marcus' )).
 	opened := nil.
 	editor whenContactLinkOpenedDo: [ :contact | opened := contact ].
-	editor itemLinks openLink: (NTContactLink id: 'marcus-denker' interval: (1 to: 23)).
+	editor itemsPresenter itemLinks openLink: (NTContactLink id: 'marcus-denker' interval: (1 to: 23)).
 	self assert: opened identicalTo: (contacts contactWithId: 'marcus-denker')
 ]
 
@@ -318,9 +318,9 @@ NTTaskEditorPresenterTest >> testProjectCompletionProposesExistingProjects [
 	self newTask: 'Write paper' project: 'Research' items: #( 'b' ).
 	self newTask: 'Buy cables' project: nil items: #( 'c' ).
 	editor := self editorOn: task.
-	self assert: (editor projectsMatching: '') asArray equals: #( 'Pharo' 'Research' ).
-	self assert: (editor projectsMatching: 'res') asArray equals: #( 'Research' ).
-	self assert: (editor projectsMatching: 'HAR') asArray equals: #( 'Pharo' )
+	self assert: (editor header projectsMatching: '') asArray equals: #( 'Pharo' 'Research' ).
+	self assert: (editor header projectsMatching: 'res') asArray equals: #( 'Research' ).
+	self assert: (editor header projectsMatching: 'HAR') asArray equals: #( 'Pharo' )
 ]
 
 { #category : 'tests' }
@@ -331,7 +331,7 @@ NTTaskEditorPresenterTest >> testRenameToSaves [
 	editor := self editorOn: task.
 	editor renameTo: 'Fix the CI'.
 	self assert: task title equals: 'Fix the CI'.
-	self assert: editor titleInput text equals: 'Fix the CI'.
+	self assert: editor header titleInput text equals: 'Fix the CI'.
 	self assert: ((self fileOf: task) includesSubstring: '"title" : "Fix the CI"')
 ]
 
@@ -342,8 +342,8 @@ NTTaskEditorPresenterTest >> testReopenFinishedTaskIsNotPossible [
 	| task editor |
 	task := self finishedTask: 'Move office' project: 'Admin'.
 	editor := self editorOn: task.
-	self assert: editor statusLabel label equals: 'Finished'.
-	self assert: editor titleInput isEnabled
+	self assert: editor header statusLabel label equals: 'Finished'.
+	self assert: editor header titleInput isEnabled
 ]
 
 { #category : 'tests' }
@@ -352,7 +352,7 @@ NTTaskEditorPresenterTest >> testSaveAppliesTheTypedName [
 	| task editor |
 	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
-	editor titleInput text: 'Fix the CI'.
+	editor header titleInput text: 'Fix the CI'.
 	editor save.
 	self assert: task title equals: 'Fix the CI'
 ]
@@ -362,7 +362,7 @@ NTTaskEditorPresenterTest >> testSaveWithoutListCreatesNothing [
 
 	| editor |
 	editor := self editorOn: nil.
-	editor titleInput text: 'Groceries'.
+	editor header titleInput text: 'Groceries'.
 	editor textPresenter text: '- milk'.
 	editor save.
 	self assertEmpty: repository tasks
@@ -389,7 +389,7 @@ NTTaskEditorPresenterTest >> testShowingTaskOpensNoProjectCompletion [
 	(repository newTaskTitled: 'Other') project: 'Pharo'.
 	editor := NTTaskEditorPresenter newApplication: application model: nil.
 	editor repository: repository.
-	editor projectInput entryCompletion dataSourceBlock: [ :text |
+	editor header projectInput entryCompletion dataSourceBlock: [ :text |
 			asked add: text.
 			#(  ) ].
 	editor open.
@@ -405,9 +405,9 @@ NTTaskEditorPresenterTest >> testShowsTask [
 	| task editor |
 	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	editor := self editorOn: task.
-	self assert: editor titleInput text equals: 'Fix CI'.
-	self assert: editor projectInput text equals: 'Pharo'.
-	self assert: editor statusLabel label equals: ''.
+	self assert: editor header titleInput text equals: 'Fix CI'.
+	self assert: editor header projectInput text equals: 'Pharo'.
+	self assert: editor header statusLabel label equals: ''.
 	self assert: editor itemsPresenter model equals: task
 ]
 
@@ -455,7 +455,7 @@ NTTaskEditorPresenterTest >> testTickingLastItemFinishesTask [
 	editor := self editorOn: task.
 	editor itemsPresenter toggle: task items first.
 	self assert: task isFinished.
-	self assert: editor statusLabel label equals: 'Finished'
+	self assert: editor header statusLabel label equals: 'Finished'
 ]
 
 { #category : 'tests' }
@@ -466,10 +466,10 @@ NTTaskEditorPresenterTest >> testToggleAbandonAndReopen [
 	editor := self editorOn: task.
 	editor toggleAbandon.
 	self assert: task isAbandoned.
-	self assert: editor statusLabel label equals: 'Abandoned'.
+	self assert: editor header statusLabel label equals: 'Abandoned'.
 	self assert: ((self fileOf: task) includesSubstring: '"status" : "abandoned"').
 	editor toggleAbandon.
-	self assert: task isOpen.
+	self assert: task isOpen
 ]
 
 { #category : 'tests' }
@@ -520,10 +520,10 @@ NTTaskEditorPresenterTest >> testWithoutTask [
 
 	| editor |
 	editor := self editorOn: nil.
-	self assertEmpty: editor titleInput text.
-	self assertEmpty: editor projectInput text.
-	self assertEmpty: editor statusLabel label.
-	self assert: editor titleInput isEnabled
+	self assertEmpty: editor header titleInput text.
+	self assertEmpty: editor header projectInput text.
+	self assertEmpty: editor header statusLabel label.
+	self assert: editor header titleInput isEnabled
 ]
 
 { #category : 'helpers' }

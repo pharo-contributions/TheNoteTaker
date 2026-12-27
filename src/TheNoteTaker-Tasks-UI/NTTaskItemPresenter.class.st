@@ -15,6 +15,7 @@ I edit the details of one task item: its description and the keys the app unders
 ## Public API and Key Messages
 
 - `whenItemChangedDo: aBlock`
+- `links`: the `NTTextLinks` of the description, underlined again by `updateLinks`; plain text until my owner says what they link to (`NTTaskEditorPresenter>>#configureLinks:`).
 - the sub-presenters (`dueDate`, `prioList`, `waitingCheckBox`, …) are reachable for tests.
 
 See `NTTaskItemPresenter class >> #exampleOnItem`.
@@ -40,7 +41,9 @@ Class {
 		'everyInput',
 		'otherKeysTable',
 		'changedBlock',
-		'isUpdating'
+		'isUpdating',
+		'links',
+		'linkedText'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -89,11 +92,19 @@ NTTaskItemPresenter >> connectKeyInputs [
 ]
 
 { #category : 'initialization' }
+NTTaskItemPresenter >> connectLinks [
+
+	descriptionText whenTextChangedDo: [ :text | self linkedTextChanged: text asString ].
+	links install
+]
+
+{ #category : 'initialization' }
 NTTaskItemPresenter >> connectPresenters [
 
 	self connectDescriptionAndDates.
 	self connectPriorityAndWaiting.
-	self connectKeyInputs
+	self connectKeyInputs.
+	self connectLinks
 ]
 
 { #category : 'initialization' }
@@ -151,6 +162,9 @@ NTTaskItemPresenter >> initializePresenters [
 	isUpdating := false.
 	changedBlock := [ ].
 	descriptionText := self newText.
+	"the @task(id), @contact(id) and @waitingOthers(id) links of the description: plain text until my owner says what they link to"
+	linkedText := ''.
+	links := NTTextLinks on: descriptionText.
 	dueDate := self instantiate: SpDatePresenter.
 	startDate := self instantiate: SpDatePresenter.
 	prioList := self newPriorityList.
@@ -170,6 +184,23 @@ NTTaskItemPresenter >> key: aName of: anItem text: aText [
 	| value |
 	value := aText asString trimBoth.
 	value ifEmpty: [ anItem removeKey: aName ] ifNotEmpty: [ anItem keyAt: aName put: value ]
+]
+
+{ #category : 'links' }
+NTTaskItemPresenter >> linkedTextChanged: aString [
+	"The description changed: typed, or another item shown. Typing the ( of a link proposes what to link to; the links are underlined again"
+
+	| old |
+	old := linkedText.
+	linkedText := aString.
+	links textChangedFrom: old to: aString.
+	self updateLinks
+]
+
+{ #category : 'accessing' }
+NTTaskItemPresenter >> links [
+
+	^ links
 ]
 
 { #category : 'initialization' }
@@ -286,6 +317,13 @@ NTTaskItemPresenter >> showNoItem [
 NTTaskItemPresenter >> startDate [
 
 	^ startDate
+]
+
+{ #category : 'links' }
+NTTaskItemPresenter >> updateLinks [
+
+	descriptionText removeAllTextSegmentDecorations.
+	links decorate
 ]
 
 { #category : 'updating' }

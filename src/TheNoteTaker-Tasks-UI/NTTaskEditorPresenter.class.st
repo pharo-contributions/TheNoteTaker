@@ -14,6 +14,7 @@ I edit one task: its title, its project, its status, and its items in two tabs, 
 
 - `NTTask`: my model.
 - `NTTaskRepository`: saves the task.
+- `NTTaskHeaderPresenter`: the row of the name, project, id button and status (`header`); an owner showing it elsewhere gives me `layoutWithoutHeader`.
 - `NTTaskItemsPresenter`: the List tab.
 - `NTTaskReader` / `NTTaskWriter`: the Text tab.
 
@@ -21,7 +22,7 @@ I edit one task: its title, its project, its status, and its items in two tabs, 
 
 - `NTTaskEditorPresenter newApplication: anApplication model: aTask`, then `repository:`
 - `whenTaskSavedDo: aBlock`, `whenNewListRequestedDo: aBlock` (Cmd+N and the New task list item of the text menu; my owner shows its field that creates a task list)
-- `renameTo:`, `applyTitle`, `applyProject`, `toggleAbandon`, `showListPage`, `showTextPage`, `saveTask`
+- `renameTo:`, `toggleAbandon`, `showListPage`, `showTextPage`, `saveTask`
 - `isOnListPage`, `isEditingText` (the Text tab is shown or could not be left), `hasPendingText` (its text was edited)
 - `applyPendingText` answers #saved, #unchanged or #invalid; `refreshText`
 
@@ -53,8 +54,6 @@ Class {
 	#superclass : 'SpPresenterWithModel',
 	#instVars : [
 		'repository',
-		'titleInput',
-		'statusLabel',
 		'notebook',
 		'listPage',
 		'textPage',
@@ -67,16 +66,12 @@ Class {
 		'shownText',
 		'keysHintLabel',
 		'saveButton',
-		'projectInput',
 		'newListBlock',
-		'isHeaderOutside',
-		'idButton',
 		'links',
 		'linkedText',
 		'taskLinkBlock',
 		'contactLinkBlock',
-		'itemLinks',
-		'itemLinkedText'
+		'header'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -121,40 +116,13 @@ NTTaskEditorPresenter >> applyPendingText [
 
 	| fieldsChanged |
 	self model ifNil: [ ^ #unchanged ].
-	fieldsChanged := self takeTypedFields.
+	fieldsChanged := header takeTypedFields.
 	self hasPendingText ifFalse: [
 			fieldsChanged ifFalse: [ ^ #unchanged ].
 			self saveTask.
 			^ #saved ].
 	self readTextIfInvalid: [ ^ #invalid ].
 	^ #saved
-]
-
-{ #category : 'actions' }
-NTTaskEditorPresenter >> applyProject [
-	"An empty project removes the task from its project: it goes to Unsorted."
-
-	| project |
-	self model ifNil: [ ^ self ].
-	project := projectInput text asString trimBoth.
-	self model project: (project ifEmpty: [ nil ]).
-	self saveTask
-]
-
-{ #category : 'actions' }
-NTTaskEditorPresenter >> applyTitle [
-	"Rename the task list shown to the name typed in its field (Enter). An empty name is refused: the field shows the name again"
-
-	self model ifNil: [ ^ self ].
-	self takeTypedTitle ifTrue: [ self saveTask ]
-]
-
-{ #category : 'initialization' }
-NTTaskEditorPresenter >> beHeaderOutside [
-	"My owner shows my headerLayout itself, in its top row: I leave it out of my layout"
-
-	isHeaderOutside := true.
-	self layout: self defaultLayout
 ]
 
 { #category : 'actions' }
@@ -166,44 +134,54 @@ NTTaskEditorPresenter >> changeIdTo: aString [
 	id := aString asString trimBoth ifEmpty: [ self model title ].
 	id = self model id ifTrue: [ ^ self ].
 	(repository isNotNil and: [ repository isId: id takenBy: self model ]) ifTrue: [
-			^ errorLabel label: ('Another task list has the id {1}' format: { id printString }) ].
+		^ errorLabel label: ('Another task list has the id {1}' format: { id printString }) ].
 	self model id: id.
-	self updateIdButton.
+	header updateIdButton.
 	self saveTask
+]
+
+{ #category : 'initialization' }
+NTTaskEditorPresenter >> configureLinks: aTextLinks [
+	"Say what aTextLinks link to and who opens them. The contacts are those of the application, when it has an address book"
+
+	aTextLinks
+		tasksRepository: [ repository ];
+		contactsRepository: [ self application contactsRepository ];
+		whenTaskOpenedDo: [ :task | taskLinkBlock ifNotNil: [ taskLinkBlock value: task ] ];
+		whenContactOpenedDo: [ :contact | contactLinkBlock ifNotNil: [ contactLinkBlock value: contact ] ];
+		whenLinkTargetCreatedDo: [
+				self updateLinks.
+				itemsPresenter updateItemLinks ]
 ]
 
 { #category : 'initialization' }
 NTTaskEditorPresenter >> connectPresenters [
 
-	titleInput whenSubmitDo: [ :text | self applyTitle ].
-	projectInput whenSubmitDo: [ :text | self applyProject ].
+	header
+		projects: [ repository ifNil: [ #(  ) ] ifNotNil: [ repository allProjects ] ];
+		whenTaskChangedDo: [ self saveTask ];
+		whenIdRequestedDo: [ self requestId ].
 	itemsPresenter whenItemsChangedDo: [ self saveTask ].
 	notebook whenSelectedPageChangedDo: [ :page | self pageChangedTo: page ].
 	"Cmd+S is the accept key of the text editor: Spec announces it as a submit"
 	textPresenter whenSubmitDo: [ :text | self save ].
 	textPresenter whenTextChangedDo: [ :text | self linkedTextChanged: text asString ].
-	itemsPresenter itemPresenter descriptionText whenTextChangedDo: [ :text | self itemLinkedTextChanged: text asString ].
-	links install.
-	itemLinks install
+	links install
+]
+
+{ #category : 'api - focus' }
+NTTaskEditorPresenter >> defaultKeyboardFocus [
+
+	^ textPresenter
 ]
 
 { #category : 'layout' }
 NTTaskEditorPresenter >> defaultLayout [
 
-	| column |
-	column := SpBoxLayout newTopToBottom
-		          spacing: 4;
-		          yourself.
-	isHeaderOutside == true ifFalse: [ column add: self headerLayout expand: false ].
-	^ column
-		  add: keysHintLabel expand: false;
-		  add: notebook;
-		  add: (SpBoxLayout newLeftToRight
-				   spacing: 4;
-				   add: errorLabel;
-				   add: saveButton expand: false;
-				   yourself)
-		  expand: false;
+	^ SpBoxLayout newTopToBottom
+		  spacing: 4;
+		  add: header expand: false;
+		  add: self layoutWithoutHeader;
 		  yourself
 ]
 
@@ -228,75 +206,38 @@ NTTaskEditorPresenter >> hasPendingText [
 	^ isShowingText and: [ self model isNotNil and: [ textPresenter text asString ~= shownText ] ]
 ]
 
-{ #category : 'layout' }
-NTTaskEditorPresenter >> headerLayout [
-	"Answer the row of the name, the project, the button that changes the id, and the status. My owner can show this row outside of me: see beHeaderOutside"
-
-	^ SpBoxLayout newLeftToRight
-		  spacing: 4;
-		  add: titleInput;
-		  add: projectInput width: 150;
-		  add: idButton width: 28;
-		  add: statusLabel width: 80;
-		  yourself
-]
-
 { #category : 'accessing' }
-NTTaskEditorPresenter >> idButton [
+NTTaskEditorPresenter >> header [
+	"Answer the row of the name, the project, the button that changes the id, and the status. My owner can show it outside of me: see layoutWithoutHeader"
 
-	^ idButton
+	^ header
 ]
 
 { #category : 'initialization' }
 NTTaskEditorPresenter >> initializeLinks [
-	"The @task(id), @contact(id) and @waitingOthers(id) links of the text, and of the description of the item selected in the List tab. The contacts are those of the application, when it has an address book"
+	"The @task(id), @contact(id) and @waitingOthers(id) links of the text, and of the description of the item selected in the List tab"
 
 	linkedText := ''.
-	itemLinkedText := ''.
-	links := self linksOn: textPresenter.
-	itemLinks := self linksOn: itemsPresenter itemPresenter descriptionText
+	links := NTTextLinks on: textPresenter.
+	self
+		configureLinks: links;
+		configureLinks: itemsPresenter itemLinks
 ]
 
 { #category : 'initialization' }
 NTTaskEditorPresenter >> initializePresenters [
 
 	savedBlock := [ :task |  ].
-	newListBlock := [  ].
+	newListBlock := [ ].
 	isShowingText := false.
 	isSwitchingPage := false.
-	titleInput := self newTextInput
-		              placeholder: 'Task list name';
-		              help: 'The name of the task list shown: Enter renames it';
-		              yourself.
-	projectInput := self newTextInput
-		                placeholder: 'Project';
-		                help: 'The project of the task list; empty puts it in Unsorted';
-		                entryCompletion: self projectCompletion;
-		                yourself.
-	"the id is rarely changed: a small button asks it"
-	idButton := self newButton
-		            label: '…';
-		            action: [ self requestId ];
-		            yourself.
-	statusLabel := self newLabel.
+	header := self instantiate: NTTaskHeaderPresenter.
 	itemsPresenter := self instantiate: NTTaskItemsPresenter.
 	textPresenter := self newText
 		                 placeholder: self class textConvention;
 		                 help: self class textConvention;
+		                 actions: self textActions;
 		                 yourself.
-	textPresenter actions: (SpActionGroup new
-			 add: (SpAction new
-					  name: 'Save';
-					  description: 'Save the task list (Cmd+S)';
-					  action: [ self save ];
-					  yourself);
-			 add: (SpAction new
-					  name: 'New task list';
-					  description: 'Go to the field that creates a task list (Cmd+N)';
-					  shortcutKey: $n meta;
-					  action: [ newListBlock value ];
-					  yourself);
-			 yourself).
 	self initializeLinks.
 	errorLabel := self newLabel.
 	saveButton := self newButton
@@ -318,8 +259,7 @@ NTTaskEditorPresenter >> initializePresenters [
 		            yourself.
 	"Tab goes from the title to the project, then to the text"
 	self focusOrder
-		add: titleInput;
-		add: projectInput;
+		add: header;
 		add: textPresenter
 ]
 
@@ -348,23 +288,6 @@ NTTaskEditorPresenter >> isOnListPage [
 	^ notebook selectedPage = listPage
 ]
 
-{ #category : 'links' }
-NTTaskEditorPresenter >> itemLinkedTextChanged: aString [
-	"The description of the item selected in the List tab changed: typed, or another item shown"
-
-	| old |
-	old := itemLinkedText.
-	itemLinkedText := aString.
-	itemLinks textChangedFrom: old to: aString.
-	self updateItemLinks
-]
-
-{ #category : 'accessing' }
-NTTaskEditorPresenter >> itemLinks [
-
-	^ itemLinks
-]
-
 { #category : 'accessing' }
 NTTaskEditorPresenter >> itemsPresenter [
 
@@ -375,6 +298,23 @@ NTTaskEditorPresenter >> itemsPresenter [
 NTTaskEditorPresenter >> keysHintLabel [
 
 	^ keysHintLabel
+]
+
+{ #category : 'layout' }
+NTTaskEditorPresenter >> layoutWithoutHeader [
+	"For an owner that shows my header itself: anEditor layout: anEditor layoutWithoutHeader"
+
+	^ SpBoxLayout newTopToBottom
+		  spacing: 4;
+		  add: keysHintLabel expand: false;
+		  add: notebook;
+		  add: (SpBoxLayout newLeftToRight
+				   spacing: 4;
+				   add: errorLabel;
+				   add: saveButton expand: false;
+				   yourself)
+		  expand: false;
+		  yourself
 ]
 
 { #category : 'private - pages' }
@@ -402,20 +342,6 @@ NTTaskEditorPresenter >> links [
 ]
 
 { #category : 'initialization' }
-NTTaskEditorPresenter >> linksOn: aTextPresenter [
-
-	^ (NTTextLinks on: aTextPresenter)
-		  tasksRepository: [ repository ];
-		  contactsRepository: [ self application contactsRepository ];
-		  whenTaskOpenedDo: [ :task | taskLinkBlock ifNotNil: [ taskLinkBlock value: task ] ];
-		  whenContactOpenedDo: [ :contact | contactLinkBlock ifNotNil: [ contactLinkBlock value: contact ] ];
-		  whenLinkTargetCreatedDo: [
-			  self updateLinks.
-			  self updateItemLinks ];
-		  yourself
-]
-
-{ #category : 'initialization' }
 NTTaskEditorPresenter >> modelChanged [
 
 	self updatePresenter
@@ -434,33 +360,6 @@ NTTaskEditorPresenter >> pageChangedTo: aPage [
 	isSwitchingPage ifTrue: [ ^ self ].
 	aPage = textPage ifTrue: [ ^ self enterTextPage ].
 	isShowingText ifTrue: [ self leaveTextPage ]
-]
-
-{ #category : 'initialization' }
-NTTaskEditorPresenter >> projectCompletion [
-	"Complete the project being typed with the projects of the other task lists, matching any part of their name, ignoring case"
-
-	^ EntryCompletion new
-		  dataSourceBlock: [ :text | self projectsMatching: text ];
-		  filterBlock: [ :project :text | true ];
-		  chooseBlock: [ :project | projectInput text: project ];
-		  yourself
-]
-
-{ #category : 'accessing' }
-NTTaskEditorPresenter >> projectInput [
-
-	^ projectInput
-]
-
-{ #category : 'private' }
-NTTaskEditorPresenter >> projectsMatching: aString [
-	"Answer the existing projects whose name includes aString, ignoring case; all of them when aString is empty"
-
-	| typed |
-	repository ifNil: [ ^ #(  ) ].
-	typed := aString asString trimBoth.
-	^ repository allProjects select: [ :each | typed isEmpty or: [ each includesSubstring: typed caseSensitive: false ] ]
 ]
 
 { #category : 'private - pages' }
@@ -500,7 +399,7 @@ NTTaskEditorPresenter >> renameTo: aString [
 	title := aString trimBoth.
 	(title isEmpty or: [ title = self model title ]) ifTrue: [ ^ self ].
 	self model title: title.
-	titleInput text: title.
+	header updateTitle.
 	self saveTask
 ]
 
@@ -550,7 +449,7 @@ NTTaskEditorPresenter >> saveTask [
 
 	self model ifNil: [ ^ self ].
 	repository ifNotNil: [ repository save: self model ].
-	self updateStatus.
+	header updateStatus.
 	self refreshText.
 	savedBlock value: self model
 ]
@@ -588,12 +487,6 @@ NTTaskEditorPresenter >> showTextPage [
 	notebook selectPage: textPage
 ]
 
-{ #category : 'accessing' }
-NTTaskEditorPresenter >> statusLabel [
-
-	^ statusLabel
-]
-
 { #category : 'private - pages' }
 NTTaskEditorPresenter >> switchToPage: aPage [
 	"Select aPage without reacting to the change."
@@ -603,44 +496,28 @@ NTTaskEditorPresenter >> switchToPage: aPage [
 	isShowingText := aPage = textPage
 ]
 
-{ #category : 'private' }
-NTTaskEditorPresenter >> takeTypedFields [
-	"Put the name and the project typed in their fields into the model, without saving it; answer whether one of them changed. An empty name is refused"
+{ #category : 'initialization' }
+NTTaskEditorPresenter >> textActions [
 
-	| project changed |
-	changed := self takeTypedTitle.
-	project := projectInput text asString trimBoth ifEmpty: [ nil ].
-	project ~= self model project ifTrue: [
-			self model project: project.
-			changed := true ].
-	^ changed
-]
-
-{ #category : 'private' }
-NTTaskEditorPresenter >> takeTypedTitle [
-	"Put the name typed in its field into the model, without saving it; answer whether it changed. An empty name is refused: the field shows the name of the model again"
-
-	| typed |
-	typed := titleInput text asString trimBoth.
-	typed ifEmpty: [
-			titleInput text: self model title.
-			^ false ].
-	typed = self model title ifTrue: [ ^ false ].
-	self model title: typed.
-	titleInput text: typed.
-	^ true
+	^ SpActionGroup new
+		  add: (SpAction new
+				   name: 'Save';
+				   description: 'Save the task list (Cmd+S)';
+				   action: [ self save ];
+				   yourself);
+		  add: (SpAction new
+				   name: 'New task list';
+				   description: 'Go to the field that creates a task list (Cmd+N)';
+				   shortcutKey: $n meta;
+				   action: [ newListBlock value ];
+				   yourself);
+		  yourself
 ]
 
 { #category : 'accessing' }
 NTTaskEditorPresenter >> textPresenter [
 
 	^ textPresenter
-]
-
-{ #category : 'accessing' }
-NTTaskEditorPresenter >> titleInput [
-
-	^ titleInput
 ]
 
 { #category : 'actions' }
@@ -657,32 +534,11 @@ NTTaskEditorPresenter >> toggleAbandon [
 NTTaskEditorPresenter >> updateFields [
 	"Show the title, project, id, items and status of the model"
 
-	| task |
-	task := self model.
-	titleInput text: (task ifNil: [ '' ] ifNotNil: [ task title ]).
-	projectInput text: ((task ifNotNil: [ task project ]) ifNil: [ '' ]).
-	itemsPresenter model: task.
-	errorLabel label: ''.
-	self updateIdButton.
-	self updateStatus
-]
-
-{ #category : 'updating' }
-NTTaskEditorPresenter >> updateIdButton [
-	"The id button says the id in its help"
-
-	idButton
-		enabled: self model isNotNil;
-		help: (self model
-				 ifNil: [ 'The id notes use to refer to the task list' ]
-				 ifNotNil: [ :task | 'Id, to link from notes: {1}. Click to change it' format: { task id } ])
-]
-
-{ #category : 'links' }
-NTTaskEditorPresenter >> updateItemLinks [
-
-	itemsPresenter itemPresenter descriptionText removeAllTextSegmentDecorations.
-	itemLinks decorate
+	header
+		model: self model;
+		"the first model given to a presenter is not announced"updatePresenter.
+	itemsPresenter model: self model.
+	errorLabel label: ''
 ]
 
 { #category : 'links' }
@@ -699,17 +555,6 @@ NTTaskEditorPresenter >> updatePresenter [
 	self updateFields.
 	self switchToPage: textPage.
 	self showModelText
-]
-
-{ #category : 'updating' }
-NTTaskEditorPresenter >> updateStatus [
-	"The status label only says when the task list is no longer open: Finished (all its items are done) or Abandoned"
-
-	| task |
-	task := self model.
-	statusLabel label: ((task isNil or: [ task isOpen ])
-			 ifTrue: [ '' ]
-			 ifFalse: [ task status asString capitalized ])
 ]
 
 { #category : 'events' }

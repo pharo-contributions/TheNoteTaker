@@ -17,7 +17,7 @@ NTContactsPresenter exampleInMemory
 
 ## Usage
 
-`NT3NoteTakerPresenter>>#showContacts` creates me on the first use of the contacts pane, on `NT3Application>>#contactsRepository`, and keeps me. Before another pane is shown, it asks my form to apply its changes (`NT3NoteTakerPresenter>>#leaveShownPane`).
+`NT3NoteTakerPresenter>>#showContacts` creates me on the first use of the contacts pane, on `NT3Application>>#contactsRepository`, and keeps me. Before another pane is shown, it asks me to save what is edited in my form (`applyChanges`, sent by `NT3NoteTakerPresenter>>#leaveShownPane`).
 
 The buttons below the list import the new contacts of a vCard file (`NTVCardReader`, then `NTContactRepository>>import:`, which skips a contact whose id or email is already there) and export the contacts shown, those the search keeps, as vCards 3.0 (`NTVCardWriter`).
 "
@@ -51,6 +51,13 @@ NTContactsPresenter class >> exampleInMemory [
 	presenter open.
 	presenter selectContact: (repository contactWithId: 'marcus-denker').
 	^ presenter
+]
+
+{ #category : 'contacts' }
+NTContactsPresenter >> applyChanges [
+	"Save what is edited in the form of the contact shown"
+
+	editor applyChanges
 ]
 
 { #category : 'initialization' }
@@ -98,7 +105,7 @@ NTContactsPresenter >> createContactFromInput [
 	newContactInput text: ''.
 	searchInput text: ''.
 	self refreshKeeping: contact.
-	editor givenNameInput takeKeyboardFocus
+	editor takeKeyboardFocus
 ]
 
 { #category : 'layout' }

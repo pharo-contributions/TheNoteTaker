@@ -218,7 +218,7 @@ NTTasksPresenterTest >> testDroppingTheShownListUpdatesItsProjectInTheEditor [
 	presenter := self presenter.
 	presenter selectTask: task.
 	presenter taskTree acceptDrop value: (self transferOf: { task } to: 'Research').
-	self assert: presenter editor projectInput text equals: 'Research'
+	self assert: presenter editor header projectInput text equals: 'Research'
 ]
 
 { #category : 'tests - views' }
@@ -249,14 +249,23 @@ NTTasksPresenterTest >> testEditorHeaderIsInTheTopRowOnlyWithTheEditor [
 ]
 
 { #category : 'tests' }
+NTTasksPresenterTest >> testEditorLayoutLeavesItsHeaderToTheTopRow [
+
+	| editor |
+	editor := self presenter editor.
+	self deny: (editor layout allPresenters includes: editor header).
+	self assert: (editor defaultLayout allPresenters includes: editor header)
+]
+
+{ #category : 'tests' }
 NTTasksPresenterTest >> testEditorSaveRefreshesTreeAndKeepsSelection [
 
 	| presenter ci |
 	ci := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
 	presenter := NTTasksPresenter newApplication: application model: repository.
 	presenter selectTask: ci.
-	presenter editor projectInput text: 'Admin'.
-	presenter editor applyProject.
+	presenter editor header projectInput text: 'Admin'.
+	presenter editor header applyProject.
 	self assert: presenter roots asArray equals: #( 'Admin' ).
 	self assert: presenter selectedTask equals: ci
 ]
@@ -327,7 +336,7 @@ NTTasksPresenterTest >> testNewListFieldInAnOpenWindowShowsTheEditorAndItsHeader
 	presenter newListInput text: 'Groceries'.
 	presenter createListFromInput.
 	self assert: presenter detailPresenter identicalTo: presenter editor.
-	self assert: presenter headerHolder children asArray equals: { presenter editorHeader }
+	self assert: presenter headerHolder children asArray equals: { presenter editor header }
 ]
 
 { #category : 'tests - new list' }
