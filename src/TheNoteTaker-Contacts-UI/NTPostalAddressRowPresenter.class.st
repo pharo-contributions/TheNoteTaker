@@ -79,11 +79,11 @@ NTPostalAddressRowPresenter >> defaultLayout [
 		  height: 28;
 		  add: (SpBoxLayout newLeftToRight
 				   spacing: 4;
-				   add: SpNullPresenter new width: 90;
+				   add: self newNullPresenter width: 90;
 				   add: postalCodeInput width: 90;
 				   add: cityInput;
 				   add: countryInput;
-				   add: SpNullPresenter new width: 28;
+				   add: self newNullPresenter width: 28;
 				   yourself)
 		  height: 28;
 		  yourself
