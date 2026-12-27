@@ -115,7 +115,7 @@ NTContactEditorPresenter >> addRow: aRow to: aCollection in: aLayout [
 
 	aCollection add: aRow.
 	self show: aRow in: aLayout.
-	aRow inputs first adapter ifNotNil: [ aRow takeKeyboardFocus ]
+	aRow takeKeyboardFocus
 ]
 
 { #category : 'adding' }

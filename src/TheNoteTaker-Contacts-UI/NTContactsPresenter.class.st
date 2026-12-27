@@ -98,7 +98,7 @@ NTContactsPresenter >> createContactFromInput [
 	newContactInput text: ''.
 	searchInput text: ''.
 	self refreshKeeping: contact.
-	editor givenNameInput adapter ifNotNil: [ editor givenNameInput takeKeyboardFocus ]
+	editor givenNameInput takeKeyboardFocus
 ]
 
 { #category : 'layout' }
