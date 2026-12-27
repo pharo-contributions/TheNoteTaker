@@ -9,6 +9,20 @@ Class {
 }
 
 { #category : 'helpers' }
+NTTaskEditorPresenterTest >> cursorAfterSaving: aString in: anEditor [
+	"Type aString, with a | where the cursor is, save, and answer the text with a | where the cursor is then"
+
+	| index text |
+	index := aString indexOf: $|.
+	anEditor textPresenter text: (aString copyWithout: $|).
+	anEditor textPresenter selectionInterval: (index to: index - 1).
+	anEditor save.
+	text := anEditor textPresenter text asString.
+	index := anEditor textPresenter cursorPositionIndex.
+	^ (text first: index - 1) , '|' , (text allButFirst: index - 1)
+]
+
+{ #category : 'helpers' }
 NTTaskEditorPresenterTest >> editorOn: aTask [
 
 	^ (NTTaskEditorPresenter newApplication: application model: aTask)
@@ -378,6 +392,51 @@ NTTaskEditorPresenterTest >> testSavedBlockIsCalled [
 	editor whenTaskSavedDo: [ :each | saved := each ].
 	editor renameTo: 'Fix the CI'.
 	self assert: saved equals: task
+]
+
+{ #category : 'tests - cursor' }
+NTTaskEditorPresenterTest >> testSavingACleanedTextKeepsTheCursorInTheTitle [
+	"The checkboxes are written again, and the date of a new item is added"
+
+	| editor saved |
+	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'one' )).
+	editor open.
+	saved := (self cursorAfterSaving: '- [][] Call Bob|' , String cr , '- Call Anne' in: editor) lines.
+	self assert: (saved first beginsWith: '- [ ] Call Bob|').
+	saved := (self cursorAfterSaving: '- [][] Call Bob' , String cr , '- Call| Anne' in: editor) lines.
+	self assert: (saved second beginsWith: '- [ ] Call| Anne')
+]
+
+{ #category : 'tests - cursor' }
+NTTaskEditorPresenterTest >> testSavingAnUnchangedTextKeepsTheCursor [
+
+	| editor text |
+	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'one' 'two' )).
+	editor open.
+	text := editor textPresenter text asString.
+	self
+		assert: (self cursorAfterSaving: (text first: 9) , '|' , (text allButFirst: 9) in: editor)
+		equals: (text first: 9) , '|' , (text allButFirst: 9)
+]
+
+{ #category : 'tests - cursor' }
+NTTaskEditorPresenterTest >> testSavingKeepsTheCursorOnTheEmptyLastLine [
+
+	| editor |
+	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'one' )).
+	editor open.
+	self assert: ((self cursorAfterSaving: '- [][] Call Bob' , String cr , '|' in: editor) endsWith: '|')
+]
+
+{ #category : 'tests - cursor' }
+NTTaskEditorPresenterTest >> testShowingAnotherTaskDoesNotKeepTheCursor [
+
+	| editor |
+	editor := self editorOn: (self newTask: 'Fix CI' project: 'Pharo' items: #( 'one' )).
+	editor open.
+	editor textPresenter selectionInterval: (4 to: 3).
+	editor model: (self newTask: 'Other' project: 'Pharo' items: #( 'one' 'two' )).
+	self deny: editor textPresenter cursorPositionIndex equals: 4
 ]
 
 { #category : 'tests - project' }

@@ -169,6 +169,22 @@ NTTaskEditorPresenter >> connectPresenters [
 	links install
 ]
 
+{ #category : 'private' }
+NTTaskEditorPresenter >> cursorIndexIn: newText from: anIndex in: oldText [
+	"Answer where the cursor at anIndex of oldText goes in newText, the same text written again by a save: on the same line, as far from the start of the title, as the checkboxes may be written differently. After the last line, it stays there"
+
+	| line lines start column |
+	(anIndex > oldText size and: [ oldText isNotEmpty and: [ String crlf includes: oldText last ] ]) ifTrue: [ ^ newText size + 1 ].
+	line := ((oldText first: (anIndex - 1 min: oldText size)) , '|') lines size.
+	lines := newText lines.
+	line > lines size ifTrue: [ ^ newText size + 1 ].
+	start := (self intervalOfLine: line in: oldText) first.
+	column := anIndex - start.
+	column := column - (self titleOffsetIn: (oldText lines at: line ifAbsent: [ '' ])) + (self titleOffsetIn: (lines at: line)).
+	column := (column max: 0) min: (lines at: line) size.
+	^ (self intervalOfLine: line in: newText) first + column
+]
+
 { #category : 'api - focus' }
 NTTaskEditorPresenter >> defaultKeyboardFocus [
 
@@ -375,9 +391,20 @@ NTTaskEditorPresenter >> readTextIfInvalid: aBlock [
 
 { #category : 'updating' }
 NTTaskEditorPresenter >> refreshText [
-	"Show the model again on the Text tab after it changed elsewhere (the List tab, a view), unless the tab holds an edit"
+	"Show the model again on the Text tab after it was saved or changed elsewhere (the List tab, a view), unless the tab holds an edit. A text that is the same is left alone: setting it would move the cursor and forget what can be undone. Otherwise the cursor stays at the same place of its line"
 
-	self hasPendingText ifFalse: [ self showModelText ]
+	| oldText index newText |
+	self hasPendingText ifTrue: [ ^ self ].
+	oldText := textPresenter text asString.
+	newText := self model ifNil: [ '' ] ifNotNil: [ :task | NTTaskWriter writeItemsOf: task ].
+	oldText = newText ifTrue: [
+			shownText := newText.
+			^ self ].
+	index := textPresenter cursorPositionIndex.
+	self showModelText.
+	index isInteger ifFalse: [ ^ self ].
+	index := self cursorIndexIn: textPresenter text asString from: index in: oldText.
+	textPresenter selectionInterval: (index to: index - 1)
 ]
 
 { #category : 'actions' }
@@ -508,6 +535,12 @@ NTTaskEditorPresenter >> textActions [
 NTTaskEditorPresenter >> textPresenter [
 
 	^ textPresenter
+]
+
+{ #category : 'private' }
+NTTaskEditorPresenter >> titleOffsetIn: aString [
+
+	^ (NTTaskReader new titleStartIn: aString) - 1
 ]
 
 { #category : 'actions' }

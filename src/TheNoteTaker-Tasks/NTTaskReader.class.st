@@ -366,3 +366,16 @@ NTTaskReader >> textOf: someLines [
 						  nextPutAll: each;
 						  nextPut: Character lf ] ]
 ]
+
+{ #category : 'reading' }
+NTTaskReader >> titleStartIn: aString [
+	"Answer the index where the title of the item line aString starts, after its checkboxes or its dash; 1 for another line"
+
+	| start |
+	start := (self checkboxEndIn: aString) + 1.
+	start = 1 ifTrue: [
+			(self isBulletLine: aString) ifFalse: [ ^ 1 ].
+			start := 2 ].
+	[ start <= aString size and: [ (aString at: start) isSeparator ] ] whileTrue: [ start := start + 1 ].
+	^ start
+]

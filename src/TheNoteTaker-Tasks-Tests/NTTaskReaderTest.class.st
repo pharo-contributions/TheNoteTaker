@@ -417,6 +417,15 @@ NTTaskReaderTest >> testStaleOpenStatusBecomesFinished [
 	self assert: task finishedDate equals: (Date year: 2026 month: 10 day: 21)
 ]
 
+{ #category : 'tests - sloppy checkboxes' }
+NTTaskReaderTest >> testTitleStart [
+
+	self assert: (NTTaskReader new titleStartIn: '- [ ] Call') equals: 7.
+	self assert: (NTTaskReader new titleStartIn: '-[][x]Call') equals: 7.
+	self assert: (NTTaskReader new titleStartIn: '- Call') equals: 3.
+	self assert: (NTTaskReader new titleStartIn: 'Free text') equals: 1
+]
+
 { #category : 'tests - free text' }
 NTTaskReaderTest >> testUnclosedKeyRaisesError [
 
