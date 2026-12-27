@@ -92,7 +92,9 @@ NTContactReader >> field: aName value: aValue [
 NTContactReader >> fieldReaders [
 	"Answer the method reading each field that is not a plain String"
 
-	^ Dictionary newFromPairs: #( 'emails' #readEmails: 'phones' #readPhones: 'addresses' #readAddresses: 'websites' #readWebsites: 'birthday' #readBirthday: 'creationDate' #readCreationDate: 'lastModificationDate' #readLastModificationDate: )
+	^ Dictionary newFromPairs:
+		  #( 'emails' #readEmails: 'phones' #readPhones: 'addresses' #readAddresses: 'websites' #readWebsites: 'birthday' #readBirthday:
+		     'creationDate' #readCreationDate: 'lastModificationDate' #readLastModificationDate: 'formerIds' #readFormerIds: )
 ]
 
 { #category : 'reading' }
@@ -147,6 +149,12 @@ NTContactReader >> readFields [
 	[ (STONReader on: text readStream) parseMapDo: [ :name :value | self field: name value: value ] ]
 		on: STONReaderError
 		do: [ :error | self errorAt: start reason: 'invalid fields: ' , error messageText ]
+]
+
+{ #category : 'private' }
+NTContactReader >> readFormerIds: anArray [
+
+	contact formerIds addAll: anArray
 ]
 
 { #category : 'private' }

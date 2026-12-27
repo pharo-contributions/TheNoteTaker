@@ -90,6 +90,22 @@ NTContactRepositoryTest >> testContactsWithoutPhoneAndEmail [
 	self assert: repository contactsWithoutPhoneAndEmail equals: { anne }
 ]
 
+{ #category : 'tests - merging' }
+NTContactRepositoryTest >> testIdOfAMergedContactIsTaken [
+
+	| kept other |
+	kept := repository newContactNamed: 'Marcus Denker'.
+	other := repository newContactNamed: 'M. Denker'.
+	repository
+		merge: {
+				kept.
+				other }
+		into: kept.
+	self assert: (repository isId: 'm-denker' takenBy: other).
+	self deny: (repository isId: 'm-denker' takenBy: kept).
+	self assert: (repository uniqueIdFor: 'm-denker') equals: 'm-denker-2'
+]
+
 { #category : 'tests - importing' }
 NTContactRepositoryTest >> testImportAddsAndSavesTheNewContacts [
 
@@ -168,6 +184,21 @@ NTContactRepositoryTest >> testImportLeavesAContactAloneWithoutAnythingNew [
 	self assert: import unchanged asArray equals: repository contacts
 ]
 
+{ #category : 'tests - merging' }
+NTContactRepositoryTest >> testImportingAMergedContactAgainCompletesTheKeptOne [
+
+	| kept import |
+	kept := repository newContactNamed: 'Marcus Denker'.
+	repository
+		merge: {
+				kept.
+				(repository newContactNamed: 'Marco') }
+		into: kept.
+	import := repository import: { (self contactNamed: 'Marco' email: 'marcus@inria.fr') }.
+	self assertEmpty: import added.
+	self assert: import completed asArray equals: { kept }
+]
+
 { #category : 'tests - ids' }
 NTContactRepositoryTest >> testIsIdTakenByAnotherContact [
 
@@ -177,6 +208,38 @@ NTContactRepositoryTest >> testIsIdTakenByAnotherContact [
 	self assert: (repository isId: 'marcus-denker' takenBy: anne).
 	self deny: (repository isId: 'marcus-denker' takenBy: marcus).
 	self deny: (repository isId: 'nobody' takenBy: anne)
+]
+
+{ #category : 'tests - merging' }
+NTContactRepositoryTest >> testLinksToAMergedContactFindTheKeptOne [
+	"also when the files are read again"
+
+	| kept other |
+	kept := repository newContactNamed: 'Marcus Denker'.
+	other := repository newContactNamed: 'M. Denker'.
+	repository
+		merge: {
+				kept.
+				other }
+		into: kept.
+	self assert: (repository contactWithId: 'M-Denker') identicalTo: kept.
+	self assert: ((NTContactRepository on: repository folder) contactWithId: 'm-denker') name equals: 'Marcus Denker'
+]
+
+{ #category : 'tests - merging' }
+NTContactRepositoryTest >> testMergeKeepsOneContactAndTrashesTheOthers [
+
+	| kept other |
+	kept := self savedContactNamed: 'Marcus Denker' email: 'marcus@inria.fr' phone: nil.
+	other := self savedContactNamed: 'M. Denker' email: nil phone: '0611111111'.
+	repository
+		merge: {
+				other.
+				kept }
+		into: kept.
+	self assert: repository contacts equals: { kept }.
+	self assert: repository trashFolder files size equals: 1.
+	self assert: ((NTContactRepository on: repository folder) contactWithId: 'marcus-denker') phones size equals: 1
 ]
 
 { #category : 'tests - reading' }
@@ -388,6 +451,28 @@ NTContactRepositoryTest >> testSavedContactIsReadBack [
 	self assert: read emails asArray equals: contact emails asArray.
 	self assert: read notes equals: 'Met at ESUG.'.
 	self assert: read fileReference equals: contact fileReference
+]
+
+{ #category : 'tests - merging' }
+NTContactRepositoryTest >> testUnmergeBringsBackTheContactsAsTheyWere [
+
+	| kept other before |
+	kept := self savedContactNamed: 'Marcus Denker' email: 'marcus@inria.fr' phone: nil.
+	other := self savedContactNamed: 'M. Denker' email: nil phone: '0611111111'.
+	before := kept copy.
+	repository
+		merge: {
+				kept.
+				other }
+		into: kept.
+	repository unmerge: { other } from: kept restoring: before.
+	self assert: repository contacts asSet equals: {
+			kept.
+			other } asSet.
+	self assertEmpty: kept phones.
+	self assertEmpty: kept formerIds.
+	self assert: other id equals: 'm-denker'.
+	self assertEmpty: ((NTContactRepository on: repository folder) contactWithId: 'marcus-denker') phones
 ]
 
 { #category : 'tests - reading' }

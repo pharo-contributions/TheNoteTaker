@@ -1,5 +1,5 @@
 "
-I am the window that manages many contacts at once: a table of the contacts of an `NTContactRepository`, my model, where several are selected, then deleted or exported together. A search and a list of filters choose the contacts shown.
+I am the window that manages many contacts at once: a table of the contacts of an `NTContactRepository`, my model, where several are selected, then merged, deleted or exported together. A search and a list of filters choose the contacts shown.
 
 ## Examples
 
@@ -9,7 +9,8 @@ NTContactsManagerPresenter exampleInMemory
 
 ## Design Rationale
 
-- Deleting asks no confirmation: it only moves the files to the trash folder (`NTContactRepository>>#remove:`), and `undoDelete` brings back the contacts deleted together, the last ones first. The deletions to undo are forgotten when I am closed; the files stay in the trash.
+- Deleting asks no confirmation: it only moves the files to the trash folder (`NTContactRepository>>#remove:`), and `undo` brings back the contacts deleted together. It also undoes a merge. The last action is undone first (`undoBlocks`); what can be undone is forgotten when I am closed, but the files stay in the trash.
+- A merge asks only which contact to keep (`requestMerge`), and proposes the one with the most information first, so that Enter is most often enough.
 - A filter is a message of the repository (`filters`): the possible duplicates, the contacts without phone and email…, so that finding contacts can be tested and used without me.
 - I do not edit a contact: a double click closes me and gives it to my owner (`openedContact`), which shows it in its form.
 - I am a modal window, not a pane swapped with the form. Spec builds a pane again each time it is put back, and hiding it squashes its rows. Modal, so that no contact is edited in the form while I delete it.
@@ -31,9 +32,10 @@ Class {
 		'exportButton',
 		'deleteButton',
 		'undoButton',
-		'deletedGroups',
 		'exportBlock',
-		'openedContact'
+		'openedContact',
+		'undoBlocks',
+		'mergeButton'
 	],
 	#category : 'TheNoteTaker-Contacts-UI',
 	#package : 'TheNoteTaker-Contacts-UI'
@@ -94,6 +96,7 @@ NTContactsManagerPresenter >> defaultLayout [
 		  add: (SpBoxLayout newLeftToRight
 				   spacing: 4;
 				   add: countLabel;
+				   add: mergeButton expand: false;
 				   add: exportButton expand: false;
 				   add: deleteButton expand: false;
 				   add: undoButton expand: false;
@@ -110,14 +113,27 @@ NTContactsManagerPresenter >> deleteButton [
 
 { #category : 'contacts' }
 NTContactsManagerPresenter >> deleteSelectedContacts [
-	"Move the selected contacts to the trash. No confirmation is asked: undoDelete brings them back"
+	"Move the selected contacts to the trash. No confirmation is asked: undo brings them back"
 
 	| contacts |
 	contacts := contactTable selectedItems asArray.
 	contacts ifEmpty: [ ^ self ].
 	contacts do: [ :each | self model remove: each ].
-	deletedGroups addLast: contacts.
+	undoBlocks addLast: [
+			contacts do: [ :each | self model restore: each ].
+			contacts ].
 	self refreshSelecting: #(  )
+]
+
+{ #category : 'private' }
+NTContactsManagerPresenter >> descriptionOf: aContact [
+	"Answer the name of aContact and what tells it from its possible duplicates"
+
+	^ ' — ' join: ({
+			   aContact name.
+			   aContact organisation.
+			   (self textOf: aContact emails).
+			   (self textOf: aContact phones) } reject: [ :each | each isEmpty ])
 ]
 
 { #category : 'accessing' }
@@ -153,9 +169,38 @@ NTContactsManagerPresenter >> filters [
 { #category : 'initialization' }
 NTContactsManagerPresenter >> initialize [
 
-	deletedGroups := OrderedCollection new.
+	undoBlocks := OrderedCollection new.
 	exportBlock := [ :contacts |  ].
 	super initialize
+]
+
+{ #category : 'initialization' }
+NTContactsManagerPresenter >> initializeButtons [
+
+	mergeButton := self newButton
+		               icon: (self iconNamed: #group);
+		               label: 'Merge…';
+		               help: 'Make one contact of the selected ones, keeping all their phones and emails. The links to them still work';
+		               action: [ self requestMerge ];
+		               yourself.
+	exportButton := self newButton
+		                icon: (self iconNamed: #smallExport);
+		                label: 'Export…';
+		                help: 'Write the selected contacts, or all those shown when none is selected, in a vCard file';
+		                action: [ self exportContacts ];
+		                yourself.
+	deleteButton := self newButton
+		                icon: (self iconNamed: #remove);
+		                label: 'Delete';
+		                help: 'Move the selected contacts to the trash folder. Links to them are left as they are';
+		                action: [ self deleteSelectedContacts ];
+		                yourself.
+	undoButton := self newButton
+		              icon: (self iconNamed: #undo);
+		              label: 'Undo';
+		              help: 'Undo the last deletion or merge';
+		              action: [ self undo ];
+		              yourself
 ]
 
 { #category : 'initialization' }
@@ -176,24 +221,7 @@ NTContactsManagerPresenter >> initializePresenters [
 		              yourself.
 	countLabel := self newLabel.
 	contactTable := self newContactTable.
-	exportButton := self newButton
-		                icon: (self iconNamed: #smallExport);
-		                label: 'Export…';
-		                help: 'Write the selected contacts, or all those shown when none is selected, in a vCard file';
-		                action: [ self exportContacts ];
-		                yourself.
-	deleteButton := self newButton
-		                icon: (self iconNamed: #remove);
-		                label: 'Delete';
-		                help: 'Move the selected contacts to the trash folder. Links to them are left as they are';
-		                action: [ self deleteSelectedContacts ];
-		                yourself.
-	undoButton := self newButton
-		              icon: (self iconNamed: #undo);
-		              label: 'Undo delete';
-		              help: 'Bring back the contacts deleted last';
-		              action: [ self undoDelete ];
-		              yourself.
+	self initializeButtons.
 	self focusOrder
 		add: searchInput;
 		add: filterList;
@@ -206,6 +234,25 @@ NTContactsManagerPresenter >> initializeWindow: aWindowPresenter [
 	aWindowPresenter
 		title: 'Manage contacts';
 		initialExtent: 900 @ 600
+]
+
+{ #category : 'contacts' }
+NTContactsManagerPresenter >> merge: aCollection into: aContact [
+
+	| others before |
+	others := aCollection reject: [ :each | each == aContact ].
+	before := aContact copy.
+	self model merge: others into: aContact.
+	undoBlocks addLast: [
+			self model unmerge: others from: aContact restoring: before.
+			aCollection ].
+	self refreshSelecting: { aContact }
+]
+
+{ #category : 'accessing' }
+NTContactsManagerPresenter >> mergeButton [
+
+	^ mergeButton
 ]
 
 { #category : 'updating' }
@@ -260,6 +307,22 @@ NTContactsManagerPresenter >> refreshSelecting: aCollection [
 	self updateSelection
 ]
 
+{ #category : 'contacts' }
+NTContactsManagerPresenter >> requestMerge [
+	"Ask which of the selected contacts to keep, proposing the one with the most information, then merge the others into it"
+
+	| contacts kept |
+	contacts := contactTable selectedItems asArray.
+	contacts size > 1 ifFalse: [ ^ self ].
+	kept := self application newSelect
+		        title: 'Merge contacts';
+		        message: ('Which of these {1} contacts to keep? It gets what the others have.' format: { contacts size });
+		        display: [ :contact | self descriptionOf: contact ];
+		        items: (contacts sorted: [ :a :b | a informationCount >= b informationCount ]);
+		        openModal.
+	kept ifNotNil: [ self merge: contacts into: kept ]
+]
+
 { #category : 'accessing' }
 NTContactsManagerPresenter >> searchInput [
 
@@ -291,21 +354,18 @@ NTContactsManagerPresenter >> textOf: aCollection [
 	^ ', ' join: (aCollection collect: [ :each | each value ])
 ]
 
+{ #category : 'contacts' }
+NTContactsManagerPresenter >> undo [
+	"Undo the last deletion or merge; its contacts are then selected"
+
+	undoBlocks ifEmpty: [ ^ self ].
+	self refreshSelecting: undoBlocks removeLast value
+]
+
 { #category : 'accessing' }
 NTContactsManagerPresenter >> undoButton [
 
 	^ undoButton
-]
-
-{ #category : 'contacts' }
-NTContactsManagerPresenter >> undoDelete [
-	"Bring back the contacts deleted together last, selected"
-
-	| contacts |
-	deletedGroups ifEmpty: [ ^ self ].
-	contacts := deletedGroups removeLast.
-	contacts do: [ :each | self model restore: each ].
-	self refreshSelecting: contacts
 ]
 
 { #category : 'updating' }
@@ -316,8 +376,9 @@ NTContactsManagerPresenter >> updateSelection [
 	countLabel label: ('{1} of {2} selected' format: {
 				 selectedCount.
 				 contactTable items size }).
+	mergeButton enabled: selectedCount > 1.
 	deleteButton enabled: selectedCount > 0.
-	undoButton enabled: deletedGroups isNotEmpty
+	undoButton enabled: undoBlocks isNotEmpty
 ]
 
 { #category : 'events' }

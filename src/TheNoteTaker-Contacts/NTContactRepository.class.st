@@ -13,6 +13,7 @@ NTContactRepository instanceInMemory
 - A new contact gets an id made from its name, made unique with -2, -3… (`uniqueIdFor:`), and a file named after that id. The file never changes afterwards, even when the id or the name does: links refer to the id, not to the file.
 - Ids are compared ignoring case (`contactWithId:`, `isId:takenBy:`), as the ids of the task lists.
 - Importing contacts (`import:`) compares names, not emails: a couple or a team may share an email. Two people of the same name become one contact.
+- A contact merged into another (`merge:into:`) goes to the trash, and the one kept remembers its id: `contactWithId:` finds it for the links to both, so no note is rewritten. Importing the merged contact again completes the one kept.
 - The contacts folder is a subfolder of the notes folder; the notes skip the contact files (`NTContainer>>#isNoteFile:`).
 
 ## Usage
@@ -80,19 +81,21 @@ NTContactRepository class >> trashFolderName [
 
 { #category : 'contacts' }
 NTContactRepository >> contactNamedAs: aContact [
-	"Answer my contact with the name of aContact, or nil. When several have it, prefer one sharing a phone or an email with aContact"
+	"Answer my contact with the name of aContact, otherwise the one it was merged into, or nil. When several have the name, prefer one sharing a phone or an email with aContact"
 
 	| homonyms |
 	homonyms := self loadedContacts select: [ :each | each hasNameOf: aContact ].
-	homonyms ifEmpty: [ ^ nil ].
+	homonyms ifEmpty: [ ^ self loadedContacts detect: [ :each | each hasFormerId: aContact id ] ifNone: [ nil ] ].
 	^ homonyms detect: [ :each | each sharesPhoneOrEmailWith: aContact ] ifNone: [ homonyms first ]
 ]
 
 { #category : 'ids' }
 NTContactRepository >> contactWithId: aString [
-	"Answer the contact whose id is aString, ignoring case, or nil"
+	"Answer the contact whose id is aString, ignoring case, otherwise the one it was merged into, or nil"
 
-	^ self loadedContacts detect: [ :each | each id sameAs: aString ] ifNone: [ nil ]
+	^ self loadedContacts
+		  detect: [ :each | each id sameAs: aString ]
+		  ifNone: [ self loadedContacts detect: [ :each | each hasFormerId: aString ] ifNone: [ nil ] ]
 ]
 
 { #category : 'contacts' }
@@ -191,9 +194,9 @@ NTContactRepository >> isFileTaken: aFileReference [
 
 { #category : 'ids' }
 NTContactRepository >> isId: aString takenBy: aContact [
-	"Answer whether another contact than aContact has the id aString"
+	"Answer whether another contact than aContact has the id aString, or had it before a merge"
 
-	^ self loadedContacts anySatisfy: [ :each | each ~~ aContact and: [ each id sameAs: aString ] ]
+	^ self loadedContacts anySatisfy: [ :each | each ~~ aContact and: [ each hasId: aString ] ]
 ]
 
 { #category : 'private' }
@@ -217,6 +220,17 @@ NTContactRepository >> loadedContacts [
 
 	contacts ifNil: [ self loadContacts ].
 	^ contacts
+]
+
+{ #category : 'merging' }
+NTContactRepository >> merge: aCollection into: aContact [
+	"Give aContact what the other contacts of aCollection have, then remove them. The links to them then find aContact. aContact is saved before a file goes to the trash"
+
+	| others |
+	others := aCollection reject: [ :each | each == aContact ].
+	others do: [ :each | aContact mergeFrom: each ].
+	self save: aContact.
+	others do: [ :each | self remove: each ]
 ]
 
 { #category : 'private' }
@@ -345,6 +359,15 @@ NTContactRepository >> uniqueIdFor: aString [
 			index := index + 1.
 			candidate := String streamContents: [ :stream | stream << aString << '-' << index printString ] ].
 	^ candidate
+]
+
+{ #category : 'merging' }
+NTContactRepository >> unmerge: aCollection from: aContact restoring: aCopy [
+	"Undo a merge: aContact is again as aCopy, copied before the merge, and the contacts of aCollection come back"
+
+	aContact copyFrom: aCopy.
+	self save: aContact.
+	aCollection do: [ :each | self restore: each ]
 ]
 
 { #category : 'contacts' }

@@ -9,7 +9,7 @@ NTContact instanceMarcus
 
 ## Design Rationale
 
-- My id is made from my name when I am created (`NTContact class>>#idFromName:`), but it is not recomputed when my name changes, so that the links to me stay valid. It can be changed on purpose.
+- My id is made from my name when I am created (`NTContact class>>#idFromName:`), but it is not recomputed when my name changes, so that the links to me stay valid. It can be changed on purpose. `formerIds` are the ids of the contacts merged into me (`mergeFrom:`): the links to them are links to me.
 - `name` is my display name when it is set (for example ""Prof. Marcus Denker""), otherwise my given name then my family name.
 - Emails and phones are `NTLabeledValue`s (labels such as work, home, mobile, other); addresses are `NTPostalAddress`es; websites are Strings. There can be several of each.
 - `otherFields` keeps the fields of my file that the note taker does not know, for example from a vCard import, as name -> JSON value: they are written back when I am saved, so nothing is lost.
@@ -41,7 +41,8 @@ Class {
 		'otherFields',
 		'fileReference',
 		'creationDate',
-		'lastModificationDate'
+		'lastModificationDate',
+		'formerIds'
 	],
 	#category : 'TheNoteTaker-Contacts-Model',
 	#package : 'TheNoteTaker-Contacts',
@@ -192,6 +193,13 @@ NTContact >> fileReference: aFileReference [
 	fileReference := aFileReference
 ]
 
+{ #category : 'ids' }
+NTContact >> formerIds [
+	"The ids of the contacts merged into me: the links to them are now links to me"
+
+	^ formerIds ifNil: [ formerIds := OrderedCollection new ]
+]
+
 { #category : 'accessing' }
 NTContact >> givenName [
 
@@ -209,6 +217,19 @@ NTContact >> hasEmail: aString [
 	"Answer whether aString is one of my emails, ignoring case"
 
 	^ emails anySatisfy: [ :each | each value trimBoth sameAs: aString trimBoth ]
+]
+
+{ #category : 'ids' }
+NTContact >> hasFormerId: aString [
+
+	^ self formerIds anySatisfy: [ :each | each sameAs: aString ]
+]
+
+{ #category : 'ids' }
+NTContact >> hasId: aString [
+	"Answer whether aString is my id or the one of a contact merged into me, ignoring case"
+
+	^ (id sameAs: aString) or: [ self hasFormerId: aString ]
 ]
 
 { #category : 'testing' }
@@ -237,6 +258,18 @@ NTContact >> id [
 NTContact >> id: aString [
 
 	id := aString
+]
+
+{ #category : 'accessing' }
+NTContact >> informationCount [
+	"Answer how many things are known about me: the contact with the most is the best one to keep in a merge"
+
+	^ emails size + phones size + addresses size + websites size + ({
+		   givenName.
+		   familyName.
+		   organisation.
+		   jobTitle.
+		   notes } count: [ :each | each isNotEmpty ]) + (birthday ifNil: [ 0 ] ifNotNil: [ 1 ])
 ]
 
 { #category : 'initialization' }
@@ -304,6 +337,49 @@ NTContact >> matchingKeys [
 	^ keys
 ]
 
+{ #category : 'merging' }
+NTContact >> mergeFrom: aContact [
+	"Take what aContact has and I do not, so that aContact can be removed. I have only one name, organisation, job title and birthday: mine stay, and those of aContact that differ go to my notes. The links to aContact are then links to me"
+
+	self mergeNotesOf: aContact.
+	self completeFrom: aContact.
+	addresses addAll: (aContact addresses reject: [ :each | addresses includes: each ]).
+	websites addAll: (aContact websites reject: [ :each | websites includes: each ]).
+	organisation ifEmpty: [ organisation := aContact organisation ].
+	jobTitle ifEmpty: [ jobTitle := aContact jobTitle ].
+	birthday ifNil: [ birthday := aContact birthday ].
+	aContact otherFields keysAndValuesDo: [ :name :value | self mergeOtherField: name value: value ].
+	{ aContact id } , aContact formerIds do: [ :each | (each isEmpty or: [ self hasId: each ]) ifFalse: [ self formerIds add: each ] ]
+]
+
+{ #category : 'merging' }
+NTContact >> mergeNotesOf: aContact [
+	"Add to my notes the values of aContact that I cannot keep in my fields, then its notes"
+
+	| lost paragraphs |
+	lost := self valuesLostFrom: aContact.
+	paragraphs := OrderedCollection with: notes trimBoth.
+	lost ifNotEmpty: [ paragraphs add: 'Merged contact: ' , (', ' join: lost) ].
+	(notes withUnixLineEndings includesSubstring: aContact notes withUnixLineEndings trimBoth) ifFalse: [
+		paragraphs add: aContact notes trimBoth ].
+	notes := String lf , String lf join: (paragraphs reject: [ :each | each isEmpty ])
+]
+
+{ #category : 'merging' }
+NTContact >> mergeOtherField: aName value: aValue [
+	"Keep the values of both contacts, but for the ids given by another address book: a contact has only one"
+
+	| asArray mine |
+	mine := otherFields at: aName ifAbsent: [ ^ otherFields at: aName put: aValue ].
+	(mine = aValue or: [ #( 'uid' 'x-abuid' ) includes: aName ]) ifTrue: [ ^ self ].
+	asArray := [ :value |
+		           value isArray
+			           ifTrue: [ value ]
+			           ifFalse: [ { value } ] ].
+	mine := asArray value: mine.
+	otherFields at: aName put: mine , ((asArray value: aValue) reject: [ :each | mine includes: each ])
+]
+
 { #category : 'accessing' }
 NTContact >> name [
 	"Answer the name shown for me: my display name when it is set, otherwise my given name then my family name"
@@ -348,6 +424,18 @@ NTContact >> phones [
 	^ phones
 ]
 
+{ #category : 'copying' }
+NTContact >> postCopy [
+
+	super postCopy.
+	emails := emails copy.
+	phones := phones copy.
+	addresses := addresses copy.
+	websites := websites copy.
+	otherFields := otherFields copy.
+	formerIds := self formerIds copy
+]
+
 { #category : 'printing' }
 NTContact >> printOn: aStream [
 
@@ -363,6 +451,22 @@ NTContact >> sharesPhoneOrEmailWith: aContact [
 
 	^ (aContact emails anySatisfy: [ :each | self hasEmail: each value ]) or: [
 		  aContact phones anySatisfy: [ :each | self hasPhone: each value ] ]
+]
+
+{ #category : 'merging' }
+NTContact >> valuesLostFrom: aContact [
+	"Answer the name, organisation, job title and birthday of aContact that a merge does not put in my fields"
+
+	| lost |
+	lost := OrderedCollection new.
+	(self hasNameOf: aContact) ifFalse: [ lost add: aContact name ].
+	{
+		(organisation -> aContact organisation).
+		(jobTitle -> aContact jobTitle) } do: [ :pair |
+		(pair key isEmpty or: [ pair value isEmpty or: [ pair key sameAs: pair value ] ]) ifFalse: [ lost add: pair value ] ].
+	(birthday isNil or: [ aContact birthday isNil or: [ birthday = aContact birthday ] ]) ifFalse: [
+		lost add: 'born ' , aContact birthday yyyymmdd ].
+	^ lost
 ]
 
 { #category : 'accessing' }

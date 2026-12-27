@@ -88,10 +88,11 @@ NTContactWriter >> labeledValueFields: aLabeledValue [
 NTContactWriter >> listFieldsOf: aContact [
 
 	^ {
-		  'emails' -> (aContact emails collect: [ :each | self labeledValueFields: each ] as: Array).
-		  'phones' -> (aContact phones collect: [ :each | self labeledValueFields: each ] as: Array).
-		  'addresses' -> (aContact addresses collect: [ :each | self addressFields: each ] as: Array).
-		  'websites' -> aContact websites asArray } reject: [ :each | each value isEmpty ]
+		  ('formerIds' -> aContact formerIds asArray).
+		  ('emails' -> (aContact emails collect: [ :each | self labeledValueFields: each ] as: Array)).
+		  ('phones' -> (aContact phones collect: [ :each | self labeledValueFields: each ] as: Array)).
+		  ('addresses' -> (aContact addresses collect: [ :each | self addressFields: each ] as: Array)).
+		  ('websites' -> aContact websites asArray) } reject: [ :each | each value isEmpty ]
 ]
 
 { #category : 'private' }

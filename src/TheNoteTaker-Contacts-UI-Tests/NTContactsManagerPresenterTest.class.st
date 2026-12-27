@@ -43,6 +43,19 @@ NTContactsManagerPresenterTest >> setUp [
 	application := SpApplication new
 ]
 
+{ #category : 'tests - merging' }
+NTContactsManagerPresenterTest >> testCancelledMergeKeepsTheContacts [
+
+	| presenter |
+	self contactNamed: 'M. Denker' email: nil phone: nil.
+	self contactNamed: 'Marcus Denker' email: nil phone: nil.
+	presenter := self presenter.
+	presenter contactTable selectAll.
+	SpWindowSimulateOpenModal value: [ :window | window presenter cancel ] during: [ presenter mergeButton click ].
+	self assert: repository contacts size equals: 2.
+	self deny: presenter undoButton isEnabled
+]
+
 { #category : 'tests' }
 NTContactsManagerPresenterTest >> testCountSaysHowManyAreSelected [
 
@@ -121,6 +134,38 @@ NTContactsManagerPresenterTest >> testExportWithoutSelectionGivesTheContactsShow
 	self assert: exported asArray equals: { anne }
 ]
 
+{ #category : 'tests - merging' }
+NTContactsManagerPresenterTest >> testMergeAsksWhichContactToKeep [
+	"The one with the most information is proposed first"
+
+	| presenter marcus proposed |
+	self contactNamed: 'M. Denker' email: nil phone: nil.
+	marcus := self contactNamed: 'Marcus Denker' email: 'marcus@inria.fr' phone: '0611111111'.
+	presenter := self presenter.
+	presenter contactTable selectAll.
+	SpWindowSimulateOpenModal
+		value: [ :window |
+				proposed := window presenter selectedItem.
+				window presenter accept ]
+		during: [ presenter mergeButton click ].
+	self assert: proposed identicalTo: marcus.
+	self assert: (self namesIn: presenter) equals: #( 'Marcus Denker' ).
+	self assert: presenter contactTable selectedItems asArray equals: { marcus }
+]
+
+{ #category : 'tests - merging' }
+NTContactsManagerPresenterTest >> testMergeIsOnlyPossibleWithSeveralContacts [
+
+	| presenter marcus |
+	marcus := self contactNamed: 'Marcus' email: nil phone: nil.
+	self contactNamed: 'Anne' email: nil phone: nil.
+	presenter := self presenter.
+	presenter contactTable selectItems: { marcus }.
+	self deny: presenter mergeButton isEnabled.
+	presenter contactTable selectAll.
+	self assert: presenter mergeButton isEnabled
+]
+
 { #category : 'tests - filtering' }
 NTContactsManagerPresenterTest >> testSearchAndFilterAreCombined [
 
@@ -141,6 +186,29 @@ NTContactsManagerPresenterTest >> testTableShowsTheContactsSortedByName [
 	self contactNamed: 'Marcus' email: nil phone: nil.
 	self contactNamed: 'Anne' email: nil phone: nil.
 	self assert: (self namesIn: self presenter) equals: #( 'Anne' 'Marcus' )
+]
+
+{ #category : 'tests - merging' }
+NTContactsManagerPresenterTest >> testUndoAlsoUndoesAMerge [
+	"A deletion after the merge is undone first"
+
+	| presenter marcus other |
+	other := self contactNamed: 'M. Denker' email: nil phone: '0611111111'.
+	marcus := self contactNamed: 'Marcus Denker' email: nil phone: nil.
+	presenter := self presenter.
+	presenter
+		merge: {
+				marcus.
+				other }
+		into: marcus.
+	presenter contactTable selectAll.
+	presenter deleteButton click.
+	presenter undoButton click.
+	self assert: marcus phones size equals: 1.
+	presenter undoButton click.
+	self assertEmpty: marcus phones.
+	self assert: (self namesIn: presenter) equals: #( 'M. Denker' 'Marcus Denker' ).
+	self deny: presenter undoButton isEnabled
 ]
 
 { #category : 'tests - deleting' }
