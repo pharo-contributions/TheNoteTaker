@@ -69,6 +69,17 @@ NT3NoteListPresenterTest >> testAcceptedSettingsChangeTheListModeAndTags [
 	self deny: presenter showsTags
 ]
 
+{ #category : 'tests - selection' }
+NT3NoteListPresenterTest >> testActivatingARowAnnouncesItsNote [
+	"By date: November 2026, Untagged, Recent, October 2026, Middle, December 2025, Old"
+
+	| activated |
+	presenter whenNoteActivatedDo: [ :note | activated := note ].
+	presenter selectNote: recent.
+	presenter noteList contentView doActivateAtIndex: 3.
+	self assert: activated identicalTo: recent
+]
+
 { #category : 'tests - multiple selection' }
 NT3NoteListPresenterTest >> testAddedNoteIsTheSelectedNote [
 

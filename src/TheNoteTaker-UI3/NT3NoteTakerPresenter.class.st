@@ -97,19 +97,15 @@ NT3NoteTakerPresenter >> clearSearch [
 NT3NoteTakerPresenter >> connectFocus [
 	"Cmd+F goes back to the search bar from anywhere; Cmd+S saves the edited notes from the list and the tag bar too (the editor saves on Cmd+S itself); Tab goes from the search bar to the list, the tag bar and the editor"
 
-	{
-		noteList noteList.
-		noteList tagSearchInput.
-		editor textEditor } do: [ :each | self on: each key: $f actionModifier do: [ self focusSearch ] ].
-	{
-		noteList noteList.
-		noteList tagSearchInput } do: [ :each | self on: each key: $s actionModifier do: [ self saveNotes ] ].
+	noteList
+		addShortcut: $f actionModifier do: [ self focusSearch ];
+		addShortcut: $s actionModifier do: [ self saveNotes ].
+	editor addShortcut: $f actionModifier do: [ self focusSearch ].
 	self focusOrder
 		removeAll;
 		add: searchInput;
-		add: noteList noteList;
-		add: noteList tagSearchInput;
-		add: editor textEditor
+		add: noteList;
+		add: editor
 ]
 
 { #category : 'initialization' }
@@ -117,7 +113,7 @@ NT3NoteTakerPresenter >> connectPanes [
 
 	noteList whenNoteSelectedDo: [ :note | self noteSelected: note ].
 	"deferred, so that the key press that activated the row is not typed into the editor"
-	noteList noteList whenActivatedDo: [ :selection | self defer: [ editor textEditor takeKeyboardFocus ] ].
+	noteList whenNoteActivatedDo: [ self defer: [ editor takeKeyboardFocus ] ].
 	editor whenNoteEditedDo: [ :note | self noteEdited: note ].
 	self application
 		whenNoteSavedDo: [ :note | self noteSaved: note ];
@@ -166,9 +162,7 @@ NT3NoteTakerPresenter >> createNoteTitled: aString [
 	note := self application newNoteTitled: aString tagNames: noteList tagQuery searchedTagNames.
 	self clearSearch.
 	noteList selectNote: note.
-	editor textEditor
-		selectionInterval: (note contents size + 1 to: note contents size);
-		takeKeyboardFocus
+	editor focusEndOfText
 ]
 
 { #category : 'layout' }
@@ -206,8 +200,9 @@ NT3NoteTakerPresenter >> editor [
 { #category : 'focus' }
 NT3NoteTakerPresenter >> focusList [
 
-	noteList selectFirstNote.
-	noteList noteList takeKeyboardFocus
+	noteList
+		selectFirstNote;
+		takeKeyboardFocus
 ]
 
 { #category : 'focus' }
@@ -285,7 +280,7 @@ NT3NoteTakerPresenter >> initializePresenters [
 		              action: [ self editTagsOfSelectedNotes ];
 		              actionEnabled: [ noteList selectedNotes isNotEmpty ];
 		              yourself.
-	noteList noteList addAction: tagsAction.
+	noteList addNotesAction: tagsAction.
 	self updateButtons.
 	self updateSearch
 ]
@@ -420,7 +415,7 @@ NT3NoteTakerPresenter >> openOrCreateNote [
 		        detect: [ :each | each displayTitle asLowercase = title asLowercase ]
 		        ifNone: [ ^ self createNoteTitled: title ].
 	noteList selectNote: note.
-	editor textEditor takeKeyboardFocus
+	editor takeKeyboardFocus
 ]
 
 { #category : 'initialization' }

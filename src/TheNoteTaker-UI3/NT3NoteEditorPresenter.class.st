@@ -18,6 +18,7 @@ I edit the text of one note, with an information line above it, and highlight th
 - `note:` (nil for none), `note`, `textQuery:`, `matchRanges`.
 - `save`, `discardEdits`, `selectNextMatch`, `selectPreviousMatch`, `updateInfo`.
 - `whenNoteEditedDo:` (the block receives the note).
+- `addShortcut:do:` (in the text), `focusEndOfText`; `takeKeyboardFocus` goes to the text.
 
 ```
 NT3NoteEditorPresenter example open
@@ -78,6 +79,16 @@ NT3NoteEditorPresenter class >> scriptOpen [
 	^ self example open
 ]
 
+{ #category : 'focus' }
+NT3NoteEditorPresenter >> addShortcut: aKeyCombination do: aBlock [
+	"Run aBlock when aKeyCombination is pressed in the text"
+
+	textEditor addShortcutWith: [ :action |
+			action
+				shortcutKey: aKeyCombination;
+				action: aBlock ]
+]
+
 { #category : 'initialization' }
 NT3NoteEditorPresenter >> connectPresenters [
 
@@ -95,6 +106,12 @@ NT3NoteEditorPresenter >> connectPresenters [
 					action: [ self selectPreviousMatch ] ].
 	"the link menu items, and Cmd+click on a link opens it"
 	links install
+]
+
+{ #category : 'api - focus' }
+NT3NoteEditorPresenter >> defaultKeyboardFocus [
+
+	^ textEditor
 ]
 
 { #category : 'layout' }
@@ -120,6 +137,16 @@ NT3NoteEditorPresenter >> discardEdits [
 		saveNote: note.
 	self showNote.
 	noteEditedBlocks do: [ :each | each value: note ]
+]
+
+{ #category : 'focus' }
+NT3NoteEditorPresenter >> focusEndOfText [
+	"Put the cursor after the last character and go to the text"
+
+	| size |
+	size := textEditor text size.
+	textEditor selectionInterval: (size + 1 to: size).
+	self takeKeyboardFocus
 ]
 
 { #category : 'accessing' }

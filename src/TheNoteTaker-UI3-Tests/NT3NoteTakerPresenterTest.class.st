@@ -30,6 +30,12 @@ Class {
 }
 
 { #category : 'helpers' }
+NT3NoteTakerPresenterTest >> does: aPresenter haveShortcut: aKeyCombination [
+
+	^ aPresenter actions allCommands anySatisfy: [ :each | each hasShortcutKey and: [ each shortcutKey = aKeyCombination ] ]
+]
+
+{ #category : 'helpers' }
 NT3NoteTakerPresenterTest >> listedNotes [
 
 	^ presenter noteList entries select: [ :each | each isNote ]
@@ -455,6 +461,14 @@ NT3NoteTakerPresenterTest >> testSaveNotesSavesTheEditedNote [
 	self deny: (presenter noteList isUnsaved: groceries)
 ]
 
+{ #category : 'tests - focus' }
+NT3NoteTakerPresenterTest >> testSaveShortcutIsInTheListAndTheTagBar [
+
+	{
+		presenter noteList noteList.
+		presenter noteList tagSearchInput } do: [ :each | self assert: (self does: each haveShortcut: $s actionModifier) ]
+]
+
 { #category : 'tests' }
 NT3NoteTakerPresenterTest >> testSavedNoteMovesToTheTop [
 
@@ -496,6 +510,15 @@ NT3NoteTakerPresenterTest >> testSearchRowIsPartOfTheNotesPane [
 	self deny: (presenter allPresentersInFocusOrder includes: presenter searchInput).
 	presenter showNotes.
 	self assert: (presenter allPresentersInFocusOrder includes: presenter searchInput)
+]
+
+{ #category : 'tests - focus' }
+NT3NoteTakerPresenterTest >> testSearchShortcutIsInTheListTheTagBarAndTheText [
+
+	{
+		presenter noteList noteList.
+		presenter noteList tagSearchInput.
+		presenter editor textEditor } do: [ :each | self assert: (self does: each haveShortcut: $f actionModifier) ]
 ]
 
 { #category : 'tests' }
@@ -563,6 +586,19 @@ NT3NoteTakerPresenterTest >> testSwitchToTasksSavesTheEditedNotes [
 	self deny: (application isUnsaved: old)
 ]
 
+{ #category : 'tests - focus' }
+NT3NoteTakerPresenterTest >> testTabGoesFromSearchToListToTagBarToText [
+	"The list gives the focus to the view it holds"
+
+	| shown |
+	shown := {
+		         presenter searchInput.
+		         presenter noteList noteList allPresentersInFocusOrder first.
+		         presenter noteList tagSearchInput.
+		         presenter editor textEditor }.
+	self assert: presenter allPresentersInFocusOrder equals: shown
+]
+
 { #category : 'tests - tasks' }
 NT3NoteTakerPresenterTest >> testTabGoesFromTitleToProjectToTextWithTheTasks [
 
@@ -610,6 +646,12 @@ NT3NoteTakerPresenterTest >> testTagsActionIsDisabledWithoutSelectedNote [
 	self deny: presenter tagsAction isEnabled.
 	self selectNote: groceries.
 	self assert: presenter tagsAction isEnabled
+]
+
+{ #category : 'tests - focus' }
+NT3NoteTakerPresenterTest >> testTagsShortcutIsInTheList [
+
+	self assert: (self does: presenter noteList noteList haveShortcut: $t actionModifier)
 ]
 
 { #category : 'tests - panes' }

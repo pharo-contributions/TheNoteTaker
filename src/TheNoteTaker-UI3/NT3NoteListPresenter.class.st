@@ -23,6 +23,7 @@ I show a list of notes in one of three modes, with a tag search bar and the mode
 - `selectedNotes`; `selectedNote` (the note selected last), `selectNote:` (selects only that note), `selectFirstNote`, `whenNoteSelectedDo:` (the block receives the note selected last, or nil, when it changes).
 - `isUnsaved:` (asked to the application): unsaved notes show a bullet before their title.
 - `tagSearchText:`, `clearTagSearch` (Escape), `submitTagSearch` (Enter).
+- `whenNoteActivatedDo:` (Enter or double click on a row), `addNotesAction:` (an action on the selected notes), `addShortcut:do:` (in the list and the tag bar); `takeKeyboardFocus` goes to the list.
 
 ```
 (NT3NoteListPresenter newApplication: NT3Application new)
@@ -84,6 +85,26 @@ NT3NoteListPresenter class >> scriptOpen [
 
 	<example>
 	self example open
+]
+
+{ #category : 'actions' }
+NT3NoteListPresenter >> addNotesAction: aSpAction [
+	"Offer aSpAction, about the selected notes, in the menu and by its shortcut in the list"
+
+	noteList addAction: aSpAction
+]
+
+{ #category : 'focus' }
+NT3NoteListPresenter >> addShortcut: aKeyCombination do: aBlock [
+	"Run aBlock when aKeyCombination is pressed in the list or in the tag bar"
+
+	{
+		noteList.
+		tagSearchInput } do: [ :each |
+			each addShortcutWith: [ :action |
+					action
+						shortcutKey: aKeyCombination;
+						action: aBlock ] ]
 ]
 
 { #category : 'private' }
@@ -154,6 +175,12 @@ NT3NoteListPresenter >> connectTagSearch [
 			action
 				shortcutKey: KeyboardKey escape asKeyCombination;
 				action: [ self clearTagSearch ] ]
+]
+
+{ #category : 'api - focus' }
+NT3NoteListPresenter >> defaultKeyboardFocus [
+
+	^ noteList
 ]
 
 { #category : 'layout' }
@@ -353,6 +380,15 @@ NT3NoteListPresenter >> openTagManager [
 
 	(self application instantiate: NT3TagManagerPresenter) openModal.
 	self refresh
+]
+
+{ #category : 'private' }
+NT3NoteListPresenter >> presentersInFocusOrder [
+	"Tab goes from the list to the tag bar, not to the buttons"
+
+	^ {
+		  noteList.
+		  tagSearchInput }
 ]
 
 { #category : 'updating' }
@@ -557,6 +593,13 @@ NT3NoteListPresenter >> updateModeButtons [
 
 	NT3ListMode modes with: modeButtons do: [ :each :button | button state: each class = mode class ].
 	tagsButton enabled: mode showsDetails
+]
+
+{ #category : 'events' }
+NT3NoteListPresenter >> whenNoteActivatedDo: aBlock [
+	"aBlock receives the selected note when its row is activated (Enter or double click)"
+
+	noteList whenActivatedDo: [ :selection | aBlock cull: self selectedNote ]
 ]
 
 { #category : 'selection' }
