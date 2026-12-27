@@ -1,6 +1,6 @@
 Extension { #name : 'EntryCompletion' }
 
-{ #category : '*TheNoteTaker-UI3' }
+{ #category : '*TheNoteTaker-Morphic' }
 EntryCompletion >> fitChooserNextTo: aFieldMorph [
 	"Keep the open chooser in the usable area: when its choices do not fit below the field, show them above it if there is more room there, shortened if needed, or else shorten them below it.
 	The chooser may already be closed, by a change of focus while it opened: there is nothing to fit then.
@@ -18,7 +18,7 @@ EntryCompletion >> fitChooserNextTo: aFieldMorph [
 	chooser position: chooser left @ (fieldBounds top - chooser height)
 ]
 
-{ #category : '*TheNoteTaker-UI3' }
+{ #category : '*TheNoteTaker-Morphic' }
 EntryCompletion >> openChooserWith: aToken from: aFieldMorph [
 	"TheNoteTaker override until Pharo includes pharo-project/pharo#20517 (Pharo 14) and #20518 (Pharo 15):
 	open the chooser before fitting it in the usable area"

@@ -1,6 +1,6 @@
 Extension { #name : 'SpMorphicListViewAdapter' }
 
-{ #category : '*TheNoteTaker-UI3' }
+{ #category : '*TheNoteTaker-Morphic' }
 SpMorphicListViewAdapter >> buildWidget [
 	| datasource |
 	
