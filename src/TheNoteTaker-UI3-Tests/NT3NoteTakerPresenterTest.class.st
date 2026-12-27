@@ -169,6 +169,26 @@ NT3NoteTakerPresenterTest >> testClearingTheSearchShowsAllNotes [
 	self assert: self listedNotes size equals: 3
 ]
 
+{ #category : 'tests - notes folder' }
+NT3NoteTakerPresenterTest >> testClosedWindowNoLongerFollowsTheNotesFolder [
+
+	| listed |
+	listed := self listedNotes asArray.
+	presenter windowClosed.
+	application settings currentFolder: (self otherFolderWithNoteTitled: 'Elsewhere').
+	self assert: self listedNotes asArray equals: listed
+]
+
+{ #category : 'tests - notes folder' }
+NT3NoteTakerPresenterTest >> testClosingAWindowKeepsTheOtherOneFollowingTheNotesFolder [
+
+	| other |
+	other := NT3NoteTakerPresenter newApplication: application.
+	other windowClosed.
+	application settings currentFolder: (self otherFolderWithNoteTitled: 'Elsewhere').
+	self assert: (self listedNotes collect: [ :each | each title ] as: Array) equals: #( 'Elsewhere' )
+]
+
 { #category : 'tests' }
 NT3NoteTakerPresenterTest >> testClosingTheWindowSavesTheNotes [
 

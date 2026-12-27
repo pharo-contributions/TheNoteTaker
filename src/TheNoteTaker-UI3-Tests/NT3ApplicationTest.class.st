@@ -562,6 +562,18 @@ NT3ApplicationTest >> testTaskListsAreInTheNotesFolder [
 	self assert: app tasksRepository folder equals: notes
 ]
 
+{ #category : 'tests' }
+NT3ApplicationTest >> testUnsubscribeStopsTheNoteSavedBlocksOfTheSubscriber [
+
+	| note saved |
+	note := self editedNewNote.
+	saved := nil.
+	application whenNoteSavedDo: [ :each | saved := each ].
+	application unsubscribe: self.
+	application saveNote: note.
+	self assert: saved isNil
+]
+
 { #category : 'tests - menu' }
 NT3ApplicationTest >> testWorldMenuItemIsInToolsAfterTheOtherNoteTakers [
 

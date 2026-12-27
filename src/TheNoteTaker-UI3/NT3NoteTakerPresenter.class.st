@@ -593,8 +593,9 @@ NT3NoteTakerPresenter >> updateSearch [
 
 { #category : 'events' }
 NT3NoteTakerPresenter >> windowClosed [
-	"Save the edited notes, and the pending Text edit of the tasks pane when its text can be read"
+	"Save the edited notes, and the pending Text edit of the tasks pane when its text can be read, then stop following the application, which may outlive the window"
 
 	self application saveAll.
-	tasksPane ifNotNil: [ tasksPane applyPendingText ]
+	tasksPane ifNotNil: [ tasksPane applyPendingText ].
+	self application unsubscribe: self
 ]

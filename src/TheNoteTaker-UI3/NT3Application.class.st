@@ -26,6 +26,7 @@ I am the application of the new TheNoteTaker UI (UI3): I open the note taker win
 - `tagNames`, `tagNotes:adding:removing:` adds and removes tags of several notes and saves them.
 - `noteEdited:`, `isUnsaved:`, `saveNote:`, `saveAll`, `whenNoteSavedDo:`.
 - `whenNotesFolderChangedDo:` runs a block once the notes of a new notes folder are loaded.
+- `unsubscribe:` forgets the blocks an object gave to `whenNoteSavedDo:` and `whenNotesFolderChangedDo:`; a note taker window sends it once closed.
 - `settings` / `settings:`; `listMode` / `listMode:`, `showsTags` / `showsTags:`, `autosaveDelay` read and write them.
 - `start` loads the notes and opens the note taker.
 - `NT3Application open` opens it on the notes folder of `NTSettings default`, the user's settings saved in the preferences file; `NT3Application onSettings: someSettings` answers an application on other settings, not started.
@@ -524,6 +525,15 @@ NT3Application >> today [
 	"Answer the day the task views are computed for, as the task presenters ask their application"
 
 	^ Date today
+]
+
+{ #category : 'events' }
+NT3Application >> unsubscribe: anObject [
+	"Forget the blocks that anObject gave to whenNoteSavedDo: and whenNotesFolderChangedDo:"
+
+	{
+		noteSavedBlocks.
+		notesFolderChangedBlocks } do: [ :blocks | blocks removeAllSuchThat: [ :each | each receiver == anObject ] ]
 ]
 
 { #category : 'events' }
