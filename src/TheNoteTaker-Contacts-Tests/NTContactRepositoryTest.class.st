@@ -62,46 +62,79 @@ NTContactRepositoryTest >> testContactsAreSortedByName [
 { #category : 'tests - importing' }
 NTContactRepositoryTest >> testImportAddsAndSavesTheNewContacts [
 
-	| imported |
-	imported := repository import: {
-			            (self contactNamed: 'Marcus' email: 'marcus@inria.fr').
-			            (self contactNamed: 'Anne' email: nil) }.
-	self assert: imported size equals: 2.
+	| import |
+	import := repository import: {
+			          (self contactNamed: 'Marcus' email: 'marcus@inria.fr').
+			          (self contactNamed: 'Anne' email: nil) }.
+	self assert: import added size equals: 2.
 	self assert: ((NTContactRepository on: repository folder) contactWithId: 'marcus') emails first value equals: 'marcus@inria.fr'.
-	imported do: [ :each | self assert: each creationDate isNotNil ]
+	import added do: [ :each | self assert: each creationDate isNotNil ]
 ]
 
 { #category : 'tests - importing' }
-NTContactRepositoryTest >> testImportSkipsAContactSharingAnEmail [
+NTContactRepositoryTest >> testImportCompletesAndSavesTheContactWithTheSameName [
 
-	| existing imported |
-	existing := repository newContactNamed: 'Marcus Denker'.
-	existing addEmail: 'Marcus@Inria.fr' label: 'work'.
-	repository save: existing.
-	imported := repository import: { self contactNamed: 'Marcus' email: 'marcus@inria.fr' }.
-	self assertEmpty: imported.
-	self assert: repository contacts size equals: 1
-]
-
-{ #category : 'tests - importing' }
-NTContactRepositoryTest >> testImportSkipsAContactWithTheSameId [
-
-	| existing imported |
+	| existing import |
 	existing := repository newContactNamed: 'Marcus'.
-	imported := repository import: { self contactNamed: 'MARCUS' email: 'marcus@inria.fr' }.
-	self assertEmpty: imported.
-	self assert: repository contacts asArray equals: { existing }.
-	self assertEmpty: existing emails
+	import := repository import: { (self contactNamed: 'MARCUS' email: 'marcus@inria.fr') }.
+	self assertEmpty: import added.
+	self assert: import completed asArray equals: { existing }.
+	self assert: repository contacts equals: { existing }.
+	self assert: ((NTContactRepository on: repository folder) contactWithId: 'marcus') emails first value equals: 'marcus@inria.fr'
 ]
 
 { #category : 'tests - importing' }
-NTContactRepositoryTest >> testImportSkipsTheSecondOfTwoSameContacts [
+NTContactRepositoryTest >> testImportCompletesTheHomonymSharingAnEmail [
 
-	| imported |
-	imported := repository import: {
-			            (self contactNamed: 'Marcus' email: nil).
-			            (self contactNamed: 'Marcus' email: nil) }.
-	self assert: imported size equals: 1
+	| second |
+	repository newContactNamed: 'Marcus'.
+	second := repository newContactNamed: 'Marcus'.
+	second addEmail: 'marcus@inria.fr' label: 'work'.
+	repository save: second.
+	self assert: (repository import: { (self contactNamed: 'Marcus' email: 'marcus@inria.fr') }) unchanged asArray equals: { second }
+]
+
+{ #category : 'tests - importing' }
+NTContactRepositoryTest >> testImportGivesAnUnusedIdToAnotherName [
+	"Marcus-D and Marcus D give the same id"
+
+	| import |
+	repository newContactNamed: 'Marcus-D'.
+	import := repository import: { (self contactNamed: 'Marcus D' email: nil) }.
+	self assert: import added first id equals: 'marcus-d-2'
+]
+
+{ #category : 'tests - importing' }
+NTContactRepositoryTest >> testImportJoinsTheCardsOfTheSameName [
+
+	| import |
+	import := repository import: {
+			          (self contactNamed: 'Marcus' email: 'marcus@inria.fr').
+			          (self contactNamed: 'Marcus' email: 'marcus@example.org') }.
+	self assert: import added size equals: 1.
+	self assertEmpty: import completed.
+	self assert: (repository contactWithId: 'marcus') emails size equals: 2
+]
+
+{ #category : 'tests - importing' }
+NTContactRepositoryTest >> testImportKeepsApartDifferentNamesSharingAnEmail [
+
+	| import |
+	repository import: { (self contactNamed: 'Marcus' email: 'home@example.org') }.
+	import := repository import: { (self contactNamed: 'Anne' email: 'home@example.org') }.
+	self assert: import added size equals: 1.
+	self assert: (repository contacts collect: [ :each | each name ]) equals: #( 'Anne' 'Marcus' )
+]
+
+{ #category : 'tests - importing' }
+NTContactRepositoryTest >> testImportLeavesAContactAloneWithoutAnythingNew [
+
+	| import |
+	repository import: { (self contactNamed: 'Marcus' email: 'marcus@inria.fr') }.
+	import := repository import: { (self contactNamed: 'Marcus' email: 'marcus@inria.fr') }.
+	self assertEmpty: import added.
+	self assertEmpty: import completed.
+	self assert: import unchanged asArray equals: repository contacts
 ]
 
 { #category : 'tests - ids' }

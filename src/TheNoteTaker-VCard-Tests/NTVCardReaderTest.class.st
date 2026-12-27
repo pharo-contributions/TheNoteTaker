@@ -42,9 +42,30 @@ NTVCardReaderTest >> testBirthdayWithoutYearIsKeptAsOtherField [
 ]
 
 { #category : 'tests - cards' }
-NTVCardReaderTest >> testCardWithoutNameGivesNoContact [
+NTVCardReaderTest >> testCardWithNothingToNameItGivesNoContact [
 
-	self assertEmpty: (NTVCardReader read: (self card: #( 'EMAIL:marcus@inria.fr' )))
+	self assertEmpty: (NTVCardReader read: (self card: #( 'N:;;;;' 'NOTE:Nobody' )))
+]
+
+{ #category : 'tests - cards' }
+NTVCardReaderTest >> testCardWithoutNameIsNamedAfterItsOrganisationEmailOrPhone [
+
+	self
+		assert: (self readOne: #( 'TEL:+33 6 00 00 00 00' 'EMAIL:marcus@inria.fr' 'EMAIL:other@inria.fr' 'ORG:Inria;Evref' )) name
+		equals: 'Inria'.
+	self
+		assert: (self readOne: #( 'TEL:+33 6 00 00 00 00' 'EMAIL:marcus@inria.fr' 'EMAIL:other@inria.fr' )) name
+		equals: 'marcus@inria.fr'.
+	self assert: (self readOne: #( 'N:;;;;' 'FN:' 'TEL:+33 6 00 00 00 00' )) name equals: '+33 6 00 00 00 00'
+]
+
+{ #category : 'tests - cards' }
+NTVCardReaderTest >> testCardWithoutNameKeepsAllItsEmails [
+
+	| contact |
+	contact := self readOne: #( 'EMAIL:marcus@inria.fr' 'EMAIL:other@inria.fr' ).
+	self assert: contact emails size equals: 2.
+	self assert: contact id equals: 'marcus-inria-fr'
 ]
 
 { #category : 'tests - values' }

@@ -12,6 +12,7 @@ NTContactRepository instanceInMemory
 - One file per contact: each person has their own history in git, and a broken file only loses that contact. Files that cannot be read are skipped and listed in `unreadableFiles`.
 - A new contact gets an id made from its name, made unique with -2, -3… (`uniqueIdFor:`), and a file named after that id. The file never changes afterwards, even when the id or the name does: links refer to the id, not to the file.
 - Ids are compared ignoring case (`contactWithId:`, `isId:takenBy:`), as the ids of the task lists.
+- Importing contacts (`import:`) compares names, not emails: a couple or a team may share an email. Two people of the same name become one contact.
 - The contacts folder is a subfolder of the notes folder; the notes skip the contact files (`NTContainer>>#isNoteFile:`).
 
 ## Usage
@@ -71,6 +72,16 @@ NTContactRepository class >> on: aFolderReference [
 		  yourself
 ]
 
+{ #category : 'contacts' }
+NTContactRepository >> contactNamedAs: aContact [
+	"Answer my contact with the name of aContact, or nil. When several have it, prefer one sharing a phone or an email with aContact"
+
+	| homonyms |
+	homonyms := self loadedContacts select: [ :each | each hasNameOf: aContact ].
+	homonyms ifEmpty: [ ^ nil ].
+	^ homonyms detect: [ :each | each sharesPhoneOrEmailWith: aContact ] ifNone: [ homonyms first ]
+]
+
 { #category : 'ids' }
 NTContactRepository >> contactWithId: aString [
 	"Answer the contact whose id is aString, ignoring case, or nil"
@@ -99,17 +110,24 @@ NTContactRepository >> folder: aFolderReference [
 
 { #category : 'importing' }
 NTContactRepository >> import: aCollection [
-	"Add and save the contacts of aCollection (read from a vCard file) that are new, and answer them. A contact is not new when a contact has its id, or one of its emails, ignoring case: one added before counts too"
+	"Add and save the contacts of aCollection, read from a vCard file; answer an NTContactImport telling what was done. A contact with the name of one already there gives it its missing phones and emails instead; one that only shares an email with another is somebody else, and is added"
 
-	| now imported |
+	| now import |
 	now := DateAndTime now.
-	imported := OrderedCollection new.
+	import := NTContactImport new.
 	aCollection do: [ :each |
-			(self isKnown: each) ifFalse: [
-					each creationDate: now.
-					self save: each at: now.
-					imported add: each ] ].
-	^ imported asArray
+			(self contactNamedAs: each)
+				ifNil: [
+						each id: (self uniqueIdFor: each id).
+						each creationDate: now.
+						self save: each at: now.
+						import addAdded: each ]
+				ifNotNil: [ :known |
+						| isCompleted |
+						isCompleted := known completeFrom: each.
+						isCompleted ifTrue: [ self save: known at: now ].
+						import add: known completed: isCompleted ] ].
+	^ import
 ]
 
 { #category : 'private' }
@@ -123,16 +141,6 @@ NTContactRepository >> isId: aString takenBy: aContact [
 	"Answer whether another contact than aContact has the id aString"
 
 	^ self loadedContacts anySatisfy: [ :each | each ~~ aContact and: [ each id sameAs: aString ] ]
-]
-
-{ #category : 'importing' }
-NTContactRepository >> isKnown: aContact [
-	"Answer whether a contact has the id of aContact or one of its emails, ignoring case"
-
-	| emails |
-	(self contactWithId: aContact id) ifNotNil: [ ^ true ].
-	emails := aContact emails collect: [ :each | each value asLowercase ] as: Set.
-	^ self loadedContacts anySatisfy: [ :each | each emails anySatisfy: [ :email | emails includes: email value asLowercase ] ]
 ]
 
 { #category : 'private' }

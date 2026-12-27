@@ -14,6 +14,16 @@ Class {
 }
 
 { #category : 'helpers' }
+NTContactsPresenterTest >> fileOf: aCollection [
+	"Answer a vCard file of the contacts of aCollection"
+
+	| file |
+	file := FileSystem memory root / 'contacts.vcf'.
+	file writeStreamDo: [ :stream | stream nextPutAll: (NTVCardWriter write: aCollection) ].
+	^ file
+]
+
+{ #category : 'helpers' }
 NTContactsPresenterTest >> namesIn: aPresenter [
 
 	^ aPresenter contactList items collect: [ :each | each name ] as: Array
@@ -107,22 +117,40 @@ NTContactsPresenterTest >> testImportDialogBelongsToTheApplication [
 { #category : 'tests - vcard' }
 NTContactsPresenterTest >> testImportFileAddsTheNewContacts [
 
-	| presenter file |
+	| presenter |
 	repository newContactNamed: 'Marcus Denker'.
-	file := FileSystem memory root / 'contacts.vcf'.
-	file writeStreamDo: [ :stream |
-		stream nextPutAll: (NTVCardWriter write: {
-					 (NTContact new
-						  givenName: 'Marcus';
-						  familyName: 'Denker';
-						  yourself).
-					 (NTContact new
-						  givenName: 'Anne';
-						  familyName: 'Dupont';
-						  yourself) }) ].
 	presenter := self presenter.
-	self assert: (presenter importFile: file) equals: 'Imported 1 contact, 1 skipped: it was already there.'.
-	self assert: (self namesIn: presenter) equals: #( 'Anne Dupont' 'Marcus Denker' )
+	self
+		assert: (presenter importFile: (self fileOf: {
+						  (NTContact new
+							   givenName: 'Marcus';
+							   familyName: 'Denker';
+							   yourself).
+						  (NTContact new
+							   givenName: 'Anne';
+							   familyName: 'Dupont';
+							   yourself) }))
+		equals: 'Contacts of contacts.vcf: 1 added, 0 completed, 1 unchanged.'.
+	self assert: (self namesIn: presenter) equals: #( 'Anne Dupont' 'Marcus Denker' ).
+	self assert: presenter selectedContact name equals: 'Anne Dupont'
+]
+
+{ #category : 'tests - vcard' }
+NTContactsPresenterTest >> testImportFileKeepsTheEditsAndCompletesTheContactInTheForm [
+	"The form is saved before the import, and filled again after it: otherwise its next save would remove what the import added"
+
+	| presenter marcus |
+	marcus := repository newContactNamed: 'Marcus Denker'.
+	presenter := self presenter.
+	presenter selectContact: marcus.
+	presenter editor organisationInput text: 'RMoD'.
+	self
+		assert: (presenter importFile: (self fileOf: { NTContact instanceMarcus }))
+		equals: 'Contacts of contacts.vcf: 0 added, 1 completed, 0 unchanged.'.
+	presenter editor applyChanges.
+	self assert: marcus organisation equals: 'RMoD'.
+	self assert: marcus emails first value equals: 'marcus@inria.fr'.
+	self assert: marcus phones size equals: 1
 ]
 
 { #category : 'tests - vcard' }

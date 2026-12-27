@@ -19,7 +19,7 @@ NTContactsPresenter exampleInMemory
 
 `NT3NoteTakerPresenter>>#showContacts` creates me on the first use of the contacts pane, on `NT3Application>>#contactsRepository`, and keeps me. Before another pane is shown, it asks me to save what is edited in my form (`applyChanges`, sent by `NT3NoteTakerPresenter>>#leaveShownPane`).
 
-The buttons below the list import the new contacts of a vCard file (`NTVCardReader`, then `NTContactRepository>>import:`, which skips a contact whose id or email is already there) and export the contacts shown, those the search keeps, as vCards 3.0 (`NTVCardWriter`).
+The buttons below the list import the contacts of a vCard file (`NTVCardReader`, then `NTContactRepository>>import:`, which gives a contact already there its missing phones and emails) and export the contacts shown, those the search keeps, as vCards 3.0 (`NTVCardWriter`).
 "
 Class {
 	#name : 'NTContactsPresenter',
@@ -164,28 +164,21 @@ NTContactsPresenter >> exportTo: aFileReference [
 
 { #category : 'vcard' }
 NTContactsPresenter >> importFile: aFileReference [
-	"Add the new contacts of the vCard file aFileReference; answer what was done, to tell the user"
+	"Add the contacts of the vCard file aFileReference, completing those already there; answer what was done, to tell the user. The form is saved first and filled again after: it would otherwise lose its edits, or remove what was added to its contact at its next save"
 
-	| read imported |
+	| read import shown |
 	read := NTVCardReader read: aFileReference contents.
 	read ifEmpty: [ ^ 'No contact found in {1}.' format: { aFileReference basename } ].
-	imported := self model import: read.
-	self refreshKeeping: (imported ifEmpty: [ nil ] ifNotEmpty: [ imported first ]).
-	^ self importMessageFor: imported size skipped: read size - imported size
-]
-
-{ #category : 'vcard' }
-NTContactsPresenter >> importMessageFor: importedCount skipped: skippedCount [
-
-	| message |
-	message := 'Imported {1} contact{2}' format: {
-			           importedCount.
-			           (importedCount = 1 ifTrue: [ '' ] ifFalse: [ 's' ]) }.
-	skippedCount = 0 ifTrue: [ ^ message , '.' ].
-	^ '{1}, {2} skipped: {3} already there.' format: {
-			  message.
-			  skippedCount.
-			  (skippedCount = 1 ifTrue: [ 'it was' ] ifFalse: [ 'they were' ]) }
+	self applyChanges.
+	import := self model import: read.
+	(import completed includes: editor model) ifTrue: [ editor updatePresenter ].
+	shown := import added , import completed.
+	self refreshKeeping: (shown ifEmpty: [ self selectedContact ] ifNotEmpty: [ shown first ]).
+	^ 'Contacts of {1}: {2} added, {3} completed, {4} unchanged.' format: {
+			  aFileReference basename.
+			  import added size.
+			  import completed size.
+			  import unchanged size }
 ]
 
 { #category : 'initialization' }

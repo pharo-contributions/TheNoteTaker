@@ -13,11 +13,11 @@ NTVCardReader exampleTwoCards
 - I map the properties the note taker knows (N, FN, ORG, TITLE, EMAIL, TEL, ADR, URL, BDAY, NOTE) to the fields of a contact, and keep the others in its `otherFields`, by lowercase name, so that `NTVCardWriter` writes them back: an export after an import loses nothing. VERSION and PRODID are dropped: they describe the file, not the contact.
 - A label is work, home or other, as in the contacts pane; a cell phone is mobile.
 - FN is the display name only when it differs from the name built from N; without N, FN gives the names (the last word is the family name). The id comes from that name, as for a contact created in the pane.
-- A card without any name gives no contact: the pane could not show it.
+- A card without any name is named after its organisation, its first email or its first phone, so that nothing is dropped. With none of them it gives no contact: the pane could not show it.
 
 ## Usage
 
-`NTContactsPresenter>>importFile:` sends `NTVCardReader read: aString` and gives the contacts to `NTContactRepository>>import:`, which keeps the new ones. An instance reads one text and is not reused; `read:` on my class side creates it.
+`NTContactsPresenter>>importFile:` sends `NTVCardReader read: aString` and gives the contacts to `NTContactRepository>>import:`, which adds the new ones and completes the others. An instance reads one text and is not reused; `read:` on my class side creates it.
 
 ## Implementation Notes
 
@@ -110,11 +110,14 @@ NTVCardReader >> endCard [
 	contact ifNil: [ ^ self ].
 	(hasName not and: [ formattedName isNotNil ]) ifTrue: [ self takeNamesFrom: formattedName ].
 	computed := contact name.
-	(formattedName isNotNil and: [ formattedName ~= computed ]) ifTrue: [
-		computed isEmpty ifTrue: [ self takeNamesFrom: formattedName ] ifFalse: [ contact displayName: formattedName ] ].
+	(formattedName isNotNil and: [ formattedName isNotEmpty and: [ formattedName ~= computed ] ]) ifTrue: [
+		contact displayName: formattedName ].
+	contact name isEmpty ifTrue: [
+			computed := self nameForNamelessCard.
+			contact givenName: computed ].
 	contact name isEmpty ifFalse: [
-		contact id: (NTContact idFromName: (computed ifEmpty: [ contact name ])).
-		contacts add: contact ].
+			contact id: (NTContact idFromName: (computed ifEmpty: [ contact name ])).
+			contacts add: contact ].
 	contact := nil
 ]
 
@@ -123,6 +126,15 @@ NTVCardReader >> labelIn: aCollection among: labels [
 	"Answer the first type of aCollection that is one of labels, or other"
 
 	^ aCollection detect: [ :each | labels includes: each ] ifNone: [ 'other' ]
+]
+
+{ #category : 'private - reading' }
+NTVCardReader >> nameForNamelessCard [
+	"A card without name, such as the one of a company or of a list of emails, is named after its organisation, its first email or its first phone; answer an empty string without any"
+
+	contact organisation ifNotEmpty: [ :organisation | ^ organisation ].
+	contact emails ifNotEmpty: [ :emails | ^ emails first value ].
+	^ contact phones ifEmpty: [ '' ] ifNotEmpty: [ :phones | phones first value ]
 ]
 
 { #category : 'private - reading' }
@@ -151,7 +163,7 @@ NTVCardReader >> property: aName types: aCollection value: aString [
 
 { #category : 'reading' }
 NTVCardReader >> read: aString [
-	"Answer the contacts of the vCards (3.0 or 4.0) of aString, in their order. A card without name gives no contact; text outside the cards is ignored"
+	"Answer the contacts of the vCards (3.0 or 4.0) of aString, in their order. A card with neither name, organisation, email nor phone gives no contact; text outside the cards is ignored"
 
 	contacts := OrderedCollection new.
 	(self unfoldedLinesOf: aString) do: [ :each | self readLine: each ].

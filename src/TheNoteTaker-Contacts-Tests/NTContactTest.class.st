@@ -17,6 +17,33 @@ NTContactTest >> testAddEmailKeepsItsLabel [
 	self assert: contact emails asArray equals: { NTLabeledValue label: 'work' value: 'marcus@inria.fr' }
 ]
 
+{ #category : 'tests - completing' }
+NTContactTest >> testCompleteFromAddsTheMissingPhonesAndEmails [
+
+	| contact other |
+	contact := NTContact instanceMarcus.
+	other := NTContact new.
+	other addPhone: '+33 1 11 11 11 11' label: 'home'.
+	other addEmail: 'marcus@example.org' label: 'home'.
+	self assert: (contact completeFrom: other).
+	self assert: (contact phones collect: [ :each | each value ]) asArray equals: #( '+33 6 00 00 00 00' '+33 1 11 11 11 11' ).
+	self assert: (contact emails collect: [ :each | each value ]) asArray equals: #( 'marcus@inria.fr' 'marcus@example.org' )
+]
+
+{ #category : 'tests - completing' }
+NTContactTest >> testCompleteFromIgnoresPhonesAndEmailsWrittenDifferently [
+	"Spaces and punctuation do not make another number, nor capitals another email"
+
+	| contact other |
+	contact := NTContact instanceMarcus.
+	other := NTContact new.
+	other addPhone: '+33-6.00.00.0000' label: 'home'.
+	other addEmail: 'Marcus@Inria.fr' label: 'home'.
+	self deny: (contact completeFrom: other).
+	self assert: contact phones size equals: 1.
+	self assert: contact emails size equals: 1
+]
+
 { #category : 'tests' }
 NTContactTest >> testEmptyDisplayNameGivesBackTheComputedName [
 

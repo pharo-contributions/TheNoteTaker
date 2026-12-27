@@ -121,6 +121,23 @@ NTContact >> birthday: aDateOrNil [
 	birthday := aDateOrNil
 ]
 
+{ #category : 'completing' }
+NTContact >> completeFrom: aContact [
+	"Add the phones and emails of aContact that I do not have; answer whether there was one. My other fields stay as they are"
+
+	| hasNew |
+	hasNew := false.
+	aContact phones do: [ :each |
+			(self hasPhone: each value) ifFalse: [
+					self addPhone: each value label: each label.
+					hasNew := true ] ].
+	aContact emails do: [ :each |
+			(self hasEmail: each value) ifFalse: [
+					self addEmail: each value label: each label.
+					hasNew := true ] ].
+	^ hasNew
+]
+
 { #category : 'accessing' }
 NTContact >> creationDate [
 
@@ -185,6 +202,29 @@ NTContact >> givenName [
 NTContact >> givenName: aString [
 
 	givenName := aString
+]
+
+{ #category : 'testing' }
+NTContact >> hasEmail: aString [
+	"Answer whether aString is one of my emails, ignoring case"
+
+	^ emails anySatisfy: [ :each | each value trimBoth sameAs: aString trimBoth ]
+]
+
+{ #category : 'testing' }
+NTContact >> hasNameOf: aContact [
+	"Answer whether aContact has my name, ignoring case and the number of spaces"
+
+	^ (' ' join: self name substrings) sameAs: (' ' join: aContact name substrings)
+]
+
+{ #category : 'testing' }
+NTContact >> hasPhone: aString [
+	"Answer whether aString is one of my phones, whatever the spaces and punctuation"
+
+	| significant |
+	significant := [ :phone | phone select: [ :each | each isAlphaNumeric or: [ each = $+ ] ] ].
+	^ phones anySatisfy: [ :each | (significant value: each value) = (significant value: aString) ]
 ]
 
 { #category : 'accessing' }
@@ -293,6 +333,13 @@ NTContact >> printOn: aStream [
 		nextPutAll: ' (';
 		nextPutAll: self name;
 		nextPut: $)
+]
+
+{ #category : 'testing' }
+NTContact >> sharesPhoneOrEmailWith: aContact [
+
+	^ (aContact emails anySatisfy: [ :each | self hasEmail: each value ]) or: [
+		  aContact phones anySatisfy: [ :each | self hasPhone: each value ] ]
 ]
 
 { #category : 'accessing' }
