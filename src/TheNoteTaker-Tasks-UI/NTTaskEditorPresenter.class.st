@@ -14,7 +14,7 @@ I edit one task: its title, its project, its status, and its items in two tabs, 
 
 - `NTTask`: my model.
 - `NTTaskRepository`: saves the task.
-- `NTTaskHeaderPresenter`: the row of the name, project, id button and status (`header`); an owner showing it elsewhere gives me `layoutWithoutHeader`.
+- `NTTaskHeaderPresenter`: the row of the name, project, id button and status (`header`), above the tabs.
 - `NTTaskItemsPresenter`: the List tab.
 - `NTTaskReader` / `NTTaskWriter`: the Text tab.
 
@@ -181,7 +181,14 @@ NTTaskEditorPresenter >> defaultLayout [
 	^ SpBoxLayout newTopToBottom
 		  spacing: 4;
 		  add: header expand: false;
-		  add: self layoutWithoutHeader;
+		  add: keysHintLabel expand: false;
+		  add: notebook;
+		  add: (SpBoxLayout newLeftToRight
+				   spacing: 4;
+				   add: errorLabel;
+				   add: saveButton expand: false;
+				   yourself)
+		  expand: false;
 		  yourself
 ]
 
@@ -298,23 +305,6 @@ NTTaskEditorPresenter >> itemsPresenter [
 NTTaskEditorPresenter >> keysHintLabel [
 
 	^ keysHintLabel
-]
-
-{ #category : 'layout' }
-NTTaskEditorPresenter >> layoutWithoutHeader [
-	"For an owner that shows my header itself: anEditor layout: anEditor layoutWithoutHeader"
-
-	^ SpBoxLayout newTopToBottom
-		  spacing: 4;
-		  add: keysHintLabel expand: false;
-		  add: notebook;
-		  add: (SpBoxLayout newLeftToRight
-				   spacing: 4;
-				   add: errorLabel;
-				   add: saveButton expand: false;
-				   yourself)
-		  expand: false;
-		  yourself
 ]
 
 { #category : 'private - pages' }

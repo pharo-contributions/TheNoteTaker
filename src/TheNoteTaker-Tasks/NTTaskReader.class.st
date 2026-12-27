@@ -45,13 +45,13 @@ See `NTTaskReader class >> #exampleReader`.
 ### Implementation Points
 
 - Annotations start at a word beginning with `@` or `#`; words between annotations that are not annotations are appended to the title.
-- This reader will be replaced by a Microdown visitor once Microdown understands `[x]` and `@key(...)`; `NTTaskWriter` round-trip tests are the contract.
+- I do not use Microdown: it reads `[ ]` and `[x]`, but not `@key(...)`, the checkbox typing mistakes I accept, nor the free text exactly as written. The `NTTaskWriter` round-trip tests are the contract.
 - After reading, the task status is updated from the items (items win over a stale status, except `#abandoned`).
 
 ## Free text
 
 The body of a task is typed freely; only the lines starting with ""- "" are items:
-- `- [ ] title` and `- [x] title` are open and done items; `- [] title` is an open item, written back as `- [ ] title`; a plain bullet, `- title`, is an open item, written back as `- [ ] title`;
+- `- [ ] title` and `- [x] title` are open and done items. Typing mistakes are accepted and written back as one of these two: `- [] title`, several boxes (`- [][] title`, done when one is ticked), missing spaces (`-[]title`) or spaces in the box (`- [ x ] title`). A link, `- [x](url)`, is not a checkbox; a plain bullet, `- title`, is an open item, written back as `- [ ] title`;
 - an indented line just below an item (or its description) is part of its description;
 - every other line (headings, notes, `* text`, `#tag` alone, blank lines) is free text, kept as written: given to the item below it (`NTTaskItem>>#textBefore`), or to the task after the last item (`NTTask>>#textAfter`). The blank lines starting and ending the body are dropped.
 Only an item line can be invalid, for instance a key without its closing parenthesis.
@@ -141,19 +141,18 @@ NTTaskReader >> atMetadata [
 
 { #category : 'private' }
 NTTaskReader >> checkboxEndIn: aString [
-	"Answer the index of the $] closing the checkbox that starts aString: '- [ ]', '- [x]', '- [X]' or '- []' (typed for an open item). Answer 0 when aString does not start with a checkbox followed by a separator or the end of the line."
+	"Answer the index of the last $] of the checkboxes starting aString, or 0 when it does not start with a checkbox.
+	Typing mistakes are accepted: several boxes ('- [][]'), missing spaces ('-[]Call Bob') or spaces around the x ('- [ x ]'). A link, '- [x](url)', is not a checkbox"
 
-	| end |
-	(aString beginsWith: '- [') ifFalse: [ ^ 0 ].
-	end := (aString size >= 4 and: [ (aString at: 4) = $] ])
-		       ifTrue: [ 4 ]
-		       ifFalse: [
-				       (aString size >= 5 and: [ (' xX' includes: (aString at: 4)) and: [ (aString at: 5) = $] ] ])
-					       ifTrue: [ 5 ]
-					       ifFalse: [ ^ 0 ] ].
-	^ (aString size = end or: [ (aString at: end + 1) isSeparator ])
-		  ifTrue: [ end ]
-		  ifFalse: [ 0 ]
+	| stream end |
+	(aString beginsWith: '-') ifFalse: [ ^ 0 ].
+	stream := aString readStream.
+	stream next.
+	end := 0.
+	[
+		stream skipSeparators.
+		(self skipCheckboxOn: stream) and: [ stream peek ~= $( ] ] whileTrue: [ end := stream position ].
+	^ end
 ]
 
 { #category : 'private - metadata' }
@@ -250,14 +249,14 @@ NTTaskReader >> readAnnotationsFrom: aStream into: anItem on: aLine [
 
 { #category : 'reading' }
 NTTaskReader >> readItemLine: aString [
-	"Answer the item written on one checkbox line, such as '- [ ] Call Bob @due(2026-11-12) #admin' or '- [] Call Bob', or on a plain bullet line, '- Call Bob', read as an open item."
+	"Answer the item written on one checkbox line, such as '- [ ] Call Bob @due(2026-11-12) #admin' or '- [] Call Bob', or on a plain bullet line, '- Call Bob', read as an open item. With several checkboxes, one ticked is enough for a done item"
 
 	| item stream end |
 	item := NTTaskItem new.
 	end := self checkboxEndIn: aString.
 	end > 0
 		ifTrue: [
-				item isDone: (end = 5 and: [ (aString at: 4) ~= Character space ]).
+				item isDone: ((aString first: end) includesSubstring: 'x' caseSensitive: false).
 				stream := (aString allButFirst: end) trimBoth readStream ]
 		ifFalse: [
 				(self isBulletLine: aString) ifFalse: [ self errorOn: aString reason: 'item line "- [ ] title" or "- title" expected' ].
@@ -344,6 +343,17 @@ NTTaskReader >> readWordFrom: aStream [
 NTTaskReader >> skipBlankLines [
 
 	[ index <= lines size and: [ (lines at: index) isAllSeparators ] ] whileTrue: [ index := index + 1 ]
+]
+
+{ #category : 'private' }
+NTTaskReader >> skipCheckboxOn: aStream [
+	"Read [ ], [x], [X] or []; answer whether there was one"
+
+	(aStream peekFor: $[) ifFalse: [ ^ false ].
+	aStream skipSeparators.
+	(aStream peekFor: $x) ifFalse: [ aStream peekFor: $X ].
+	aStream skipSeparators.
+	^ aStream peekFor: $]
 ]
 
 { #category : 'private - items' }

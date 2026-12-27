@@ -160,6 +160,18 @@ NTTaskReaderTest >> testInvalidMetadataRaisesError [
 		raise: NTTaskParseError
 ]
 
+{ #category : 'tests - sloppy checkboxes' }
+NTTaskReaderTest >> testLinkIsNotACheckbox [
+
+	| items |
+	items := (NTTaskReader read: '- [x](https://pharo.org) site
+- [ ] [x](https://pharo.org) site') items.
+	self deny: items first isDone.
+	self assert: items first title equals: '[x](https://pharo.org) site'.
+	self deny: items second isDone.
+	self assert: items second title equals: '[x](https://pharo.org) site'
+]
+
 { #category : 'tests - free text' }
 NTTaskReaderTest >> testOtherLinesAreFreeText [
 
@@ -354,6 +366,23 @@ NTTaskReaderTest >> testReadValuelessKey [
 	self assert: item title equals: 'Get contract'.
 	self assert: item isWaitingOthers.
 	self assert: item waitingOthers isNil
+]
+
+{ #category : 'tests - sloppy checkboxes' }
+NTTaskReaderTest >> testSloppyDoneCheckboxes [
+	"One ticked box is enough"
+
+	#( '- [x][] Call Bob' '- [][x] Call Bob' '- [ x ] Call Bob' '-[X]Call Bob' ) do: [ :line |
+		self assert: (NTTaskWriter new itemLine: (NTTaskReader read: line) items first) equals: '- [x] Call Bob' ]
+]
+
+{ #category : 'tests - sloppy checkboxes' }
+NTTaskReaderTest >> testSloppyOpenCheckboxes [
+	"However the box is typed, the line is written back as a clean checkbox"
+
+	#( '- [][] Call Bob' '- [ ][ ] Call Bob' '- [] [ ] Call Bob' '- []Call Bob' '-[] Call Bob' '-[ ]Call Bob' '- [  ] Call Bob'
+	   '-  [ ]  Call Bob' ) do: [ :line |
+		self assert: (NTTaskWriter new itemLine: (NTTaskReader read: line) items first) equals: '- [ ] Call Bob' ]
 ]
 
 { #category : 'tests' }

@@ -19,7 +19,7 @@ Tasks                     │ Pharo 14 release   project: Pharo   open   [Abando
 - I show the open tasks grouped by project (alphabetically, then Unsorted), then the special Finished / Abandoned project.
 - I create task lists only in my new list field above the tree (`newListInput`): Enter creates the list named as typed, in the project of the list or project selected, selects it and puts the cursor in its text (`createListFromInput`). I delete task lists (button below the tree, or Delete… in their context menu, after confirmation) and reload them.
 - A task list dragged onto a project, or onto a task list of that project, moves to that project; onto No project, it loses its project (`canDrop:on:`, `drop:on:`). Dropping onto Finished / Abandoned, or dragging a project, is refused.
-- I show the selected task in an `NTTaskEditorPresenter` and refresh the tree when the editor saves a task. The editor only edits the selected task: without selected task I show a hint (`noListHint`) instead of the editor and of its header, so that nothing typed there can create a task list or change another one.
+- I show the selected task in an `NTTaskEditorPresenter` and refresh the tree when the editor saves a task. The editor only edits the selected task: without selected task I show a hint (`noListHint`) instead of the editor, so that nothing typed there can create a task list or change another one.
 - I list the views with the number of items they select today, show the selected view in an `NTItemViewPresenter`, and create, edit and delete views with an `NTItemViewFormPresenter` (views.md is saved at once).
 - Selecting a task unselects the view and the other way round; double-clicking an item of a view selects its task.
 - Before another task or a view is selected, the pending Text edit of the editor is applied (`applyPendingText`); when its text cannot be read, the edited task is selected again and the editor shows the error.
@@ -49,7 +49,7 @@ See `NTTasksPresenter class >> #exampleInMemory`.
 ## Toolbar, menu and search
 
 - The toolbar starts with Notes, which runs the block given by `whenNotesRequestedDo:` (the note taker shows its notes).
-- The context menu of the task lists (`taskListActions`): New task list, also Cmd+N in the text of the editor, puts the cursor in the new list field (`startNewTask`), the list shown stays; Abandon or Reopen the selected list (`toggleAbandonSelectedTask`); Delete… the selected list (`requestDeleteSelectedTask`).
+- The context menu of the task lists (`taskListActions`): New task list, also Cmd+N in the text of the editor, puts the cursor in the new list field (`startNewTask`), the list shown stays; Rename… asks the new name of the selected list (`requestRenameSelectedTask`), which can also be typed above the text of the list, with Enter; Abandon or Reopen the selected list (`toggleAbandonSelectedTask`); Delete… the selected list (`requestDeleteSelectedTask`).
 - The search bar under the tree keeps the task lists whose name, project, id or text includes the searched text, ignoring case (`matchesSearch:`).
 "
 Class {
@@ -70,7 +70,6 @@ Class {
 		'deleteViewButton',
 		'deleteTaskButton',
 		'reloadButton',
-		'headerHolder',
 		'notesButton',
 		'newListInput',
 		'noListHint',
@@ -177,13 +176,15 @@ NTTasksPresenter >> createListFromInput [
 
 { #category : 'layout' }
 NTTasksPresenter >> defaultLayout [
+	"The top row only holds the Notes button: the window of the note taker, which has its own buttons, does not have it"
 
-	topRow := SpBoxLayout newLeftToRight spacing: 4.
-	self isInWindow ifFalse: [ topRow add: notesButton width: 28 ].
-	topRow add: headerHolder.
-	^ SpBoxLayout newTopToBottom
-		  spacing: 4;
-		  add: topRow expand: false;
+	| pane |
+	pane := SpBoxLayout newTopToBottom spacing: 4.
+	topRow := SpBoxLayout newLeftToRight.
+	self isInWindow ifFalse: [
+			topRow add: notesButton width: 28.
+			pane add: topRow expand: false ].
+	^ pane
 		  add: (SpPanedLayout newLeftToRight
 				   positionOfSlider: 30 percent;
 				   add: (SpBoxLayout newTopToBottom
@@ -193,15 +194,15 @@ NTTasksPresenter >> defaultLayout [
 						    add: taskTree;
 						    add: searchInput expand: false;
 						    add: (self smallButtonsRow: {
-									     deleteTaskButton.
-									     reloadButton })
+										     deleteTaskButton.
+										     reloadButton })
 						    expand: false;
 						    add: viewsLabel expand: false;
 						    add: viewsList height: 140;
 						    add: (self smallButtonsRow: {
-									     newViewButton.
-									     editViewButton.
-									     deleteViewButton })
+										     newViewButton.
+										     editViewButton.
+										     deleteViewButton })
 						    expand: false;
 						    yourself);
 				   add: detailLayout;
@@ -299,12 +300,6 @@ NTTasksPresenter >> editor [
 	^ editor
 ]
 
-{ #category : 'accessing' }
-NTTasksPresenter >> headerHolder [
-
-	^ headerHolder
-]
-
 { #category : 'initialization' }
 NTTasksPresenter >> initializePresenters [
 	"the switch to the notes is a small icon button, as the switch to the tasks in the notes pane: the top row stays as low"
@@ -337,12 +332,9 @@ NTTasksPresenter >> initializePresenters [
 	editor := self instantiate: NTTaskEditorPresenter.
 	"the first model: of a presenter without model does not update it: give it one, so that each task selected is shown"
 	editor model: nil.
-	"the header of the editor (name, project, id) goes in my top row, after the Notes button; it is shown only while the editor is"
-	editor layout: editor layoutWithoutHeader.
 	noListHint := self newLabel
 		              label: 'Select a task list, or type a name in New task list… to create one';
 		              yourself.
-	headerHolder := SpBoxLayout newLeftToRight.
 	viewPresenter := self instantiate: NTItemViewPresenter.
 	"Tab goes through the new list field, the task lists, their search, the views, then the editor (title, project, text)"
 	self focusOrder
@@ -531,6 +523,22 @@ NTTasksPresenter >> requestNewView [
 	(self viewFormOn: nil) openDialog
 ]
 
+{ #category : 'actions' }
+NTTasksPresenter >> requestRenameSelectedTask [
+	"Ask the new name of the selected task list, starting with its name, and rename it. The id that notes refer to stays the same"
+
+	| name |
+	self selectedTask ifNil: [ ^ self ].
+	name := self application newRequest
+		        title: 'Rename task list';
+		        message: 'New name of the task list:';
+		        text: self selectedTask title;
+		        openModal.
+	name ifNil: [ ^ self ].
+	editor model == self selectedTask ifFalse: [ editor model: self selectedTask ].
+	editor renameTo: name
+]
+
 { #category : 'tree' }
 NTTasksPresenter >> roots [
 	"Answer the project names of the open tasks, then the special project when some tasks are closed; while searching, only those with a matching task list"
@@ -615,14 +623,12 @@ NTTasksPresenter >> selectedView [
 
 { #category : 'private' }
 NTTasksPresenter >> showDetail: aPresenter [
-	"Show aPresenter on the right: the editor, the hint shown without selected task list, or the view presenter. The header of the editor, in my top row, is shown only with the editor"
+	"Show aPresenter on the right: the editor, the hint shown without selected task list, or the view presenter"
 
 	self detailPresenter == aPresenter ifTrue: [ ^ self ].
 	detailLayout
 		removeAll;
-		add: aPresenter.
-	headerHolder removeAll.
-	aPresenter == editor ifTrue: [ headerHolder add: editor header ]
+		add: aPresenter
 ]
 
 { #category : 'private' }
@@ -673,13 +679,19 @@ NTTasksPresenter >> taskIn: aNode [
 
 { #category : 'initialization' }
 NTTasksPresenter >> taskListActions [
-	"The context menu of the task lists: create one, abandon, reopen or delete the selected one"
+	"The context menu of the task lists: create one, rename, abandon, reopen or delete the selected one"
 
 	^ SpActionGroup new
 		  add: (SpAction new
 				   name: 'New task list';
 				   description: 'Go to the field that creates a task list (Cmd+N)';
 				   action: [ self startNewTask ];
+				   yourself);
+		  add: (SpAction new
+				   name: 'Rename…';
+				   description: 'Change the name of the selected task list; the links to it still work';
+				   action: [ self requestRenameSelectedTask ];
+				   actionVisible: [ self selectedTask isNotNil ];
 				   yourself);
 		  add: (SpAction new
 				   name: 'Abandon';

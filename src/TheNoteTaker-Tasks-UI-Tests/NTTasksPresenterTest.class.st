@@ -9,9 +9,16 @@ Class {
 }
 
 { #category : 'helpers' }
+NTTasksPresenterTest >> actionNamed: aString of: aPresenter [
+	"Answer the action of the context menu of the task lists named aString"
+
+	^ aPresenter taskTree actions allCommands detect: [ :each | each name = aString ]
+]
+
+{ #category : 'helpers' }
 NTTasksPresenterTest >> deleteActionOf: aPresenter [
 
-	^ aPresenter taskTree actions allCommands detect: [ :each | each name = 'Delete…' ]
+	^ self actionNamed: 'Delete…' of: aPresenter
 ]
 
 { #category : 'tests - views' }
@@ -30,6 +37,17 @@ NTTasksPresenterTest >> testAbandonAndReopenFromTheTree [
 	self assert: task isAbandoned.
 	presenter toggleAbandonSelectedTask.
 	self assert: task isOpen
+]
+
+{ #category : 'tests - renaming' }
+NTTasksPresenterTest >> testCancelledRenameKeepsTheName [
+
+	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter selectTask: task.
+	self requestOpenedBy: [ presenter requestRenameSelectedTask ].
+	self assert: task title equals: 'Fix CI'
 ]
 
 { #category : 'tests' }
@@ -73,6 +91,16 @@ NTTasksPresenterTest >> testContextMenuDoesNotOfferToDeleteAProject [
 	presenter := self presenter.
 	presenter taskTree selectPath: #( 1 ).
 	self deny: (self deleteActionOf: presenter) isVisible
+]
+
+{ #category : 'tests - renaming' }
+NTTasksPresenterTest >> testContextMenuDoesNotOfferToRenameAProject [
+
+	| presenter |
+	self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter taskTree selectPath: #( 1 ).
+	self deny: (self actionNamed: 'Rename…' of: presenter) isVisible
 ]
 
 { #category : 'tests - deleting' }
@@ -237,27 +265,6 @@ NTTasksPresenterTest >> testEditViewFromForm [
 ]
 
 { #category : 'tests' }
-NTTasksPresenterTest >> testEditorHeaderIsInTheTopRowOnlyWithTheEditor [
-
-	| presenter task |
-	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
-	presenter := self presenter.
-	presenter selectTask: task.
-	self denyEmpty: presenter headerHolder children.
-	presenter viewsList selectIndex: 1.
-	self assertEmpty: presenter headerHolder children
-]
-
-{ #category : 'tests' }
-NTTasksPresenterTest >> testEditorLayoutLeavesItsHeaderToTheTopRow [
-
-	| editor |
-	editor := self presenter editor.
-	self deny: (editor layout allPresenters includes: editor header).
-	self assert: (editor defaultLayout allPresenters includes: editor header)
-]
-
-{ #category : 'tests' }
 NTTasksPresenterTest >> testEditorSaveRefreshesTreeAndKeepsSelection [
 
 	| presenter ci |
@@ -299,6 +306,18 @@ NTTasksPresenterTest >> testListCanBeDroppedOnAProjectOrAList [
 	self assert: (presenter taskTree wantsDrop value: (self transferOf: { task } to: NTTask unsortedProjectName))
 ]
 
+{ #category : 'tests' }
+NTTasksPresenterTest >> testNameIsJustAboveTheTextOfTheSelectedList [
+
+	| presenter task |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter selectTask: task.
+	self assert: presenter detailPresenter identicalTo: presenter editor.
+	self assert: presenter editor layout children first identicalTo: presenter editor header.
+	self assert: presenter editor header titleInput text equals: 'Fix CI'
+]
+
 { #category : 'tests - new list' }
 NTTasksPresenterTest >> testNewListFieldCreatesAndSelectsTheList [
 
@@ -328,15 +347,14 @@ NTTasksPresenterTest >> testNewListFieldDoesNotChangeTheSelectedList [
 ]
 
 { #category : 'tests - new list' }
-NTTasksPresenterTest >> testNewListFieldInAnOpenWindowShowsTheEditorAndItsHeader [
+NTTasksPresenterTest >> testNewListFieldInAnOpenWindowShowsTheEditor [
 
 	| presenter |
 	presenter := self presenter.
 	presenter open.
 	presenter newListInput text: 'Groceries'.
 	presenter createListFromInput.
-	self assert: presenter detailPresenter identicalTo: presenter editor.
-	self assert: presenter headerHolder children asArray equals: { presenter editor header }
+	self assert: presenter detailPresenter identicalTo: presenter editor
 ]
 
 { #category : 'tests - new list' }
@@ -481,6 +499,27 @@ NTTasksPresenterTest >> testReloadRereadsViews [
 	self assert: (presenter viewsList items collect: [ :each | each name ] as: Array) equals: #( 'Mine' )
 ]
 
+{ #category : 'tests - renaming' }
+NTTasksPresenterTest >> testRenameFromTheContextMenu [
+	"The dialog starts with the current name; the links of the notes keep the id"
+
+	| presenter task proposed |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' ).
+	presenter := self presenter.
+	presenter selectTask: task.
+	SpWindowSimulateOpenModal
+		value: [ :aDialog |
+				proposed := aDialog presenter text.
+				aDialog presenter text: 'Fix the CI'.
+				aDialog presenter accept ]
+		during: [ (self actionNamed: 'Rename…' of: presenter) execute ].
+	self assert: proposed equals: 'Fix CI'.
+	self assert: task title equals: 'Fix the CI'.
+	self assert: task id equals: 'Fix CI'.
+	self assert: ((self fileOf: task) includesSubstring: '"title" : "Fix the CI"').
+	self assert: presenter selectedTask identicalTo: task
+]
+
 { #category : 'tests - views' }
 NTTasksPresenterTest >> testRequestTaskFromViewSelectsIt [
 
@@ -586,8 +625,7 @@ NTTasksPresenterTest >> testSelectingAProjectHidesTheEditor [
 	presenter selectTask: task.
 	self assert: presenter detailPresenter identicalTo: presenter editor.
 	presenter taskTree selectPath: #( 1 ).
-	self assert: presenter detailPresenter identicalTo: presenter noListHint.
-	self assertEmpty: presenter headerHolder children
+	self assert: presenter detailPresenter identicalTo: presenter noListHint
 ]
 
 { #category : 'tests' }
@@ -723,6 +761,5 @@ NTTasksPresenterTest >> testWithoutSelectedListTheEditorIsHidden [
 	| presenter |
 	presenter := self presenter.
 	self deny: presenter detailPresenter identicalTo: presenter editor.
-	self assert: presenter detailPresenter identicalTo: presenter noListHint.
-	self assertEmpty: presenter headerHolder children
+	self assert: presenter detailPresenter identicalTo: presenter noListHint
 ]

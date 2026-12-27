@@ -1,5 +1,5 @@
 "
-I am the row above the text of a task list: its name, its project, the … button that changes its id, and its status, shown only once the list is Finished or Abandoned. My model is the `NTTask` shown. I belong to an `NTTaskEditorPresenter`, but I can be placed outside of it.
+I am the row above the text of a task list: its name, its project, the … button that changes its id, and its status, shown only once the list is Finished or Abandoned. My model is the `NTTask` shown. I belong to an `NTTaskEditorPresenter`.
 
 ## Examples
 
@@ -9,7 +9,7 @@ NTTaskHeaderPresenter exampleFirstDemoTask
 
 ## Design Rationale
 
-- I am a presenter of my own so that my owner chooses where I am shown: `NTTaskEditorPresenter` puts me above its tabs (`defaultLayout`), and `NTTasksPresenter` in its top row, giving the editor its other layout (`layoutWithoutHeader`).
+- I am above the tabs of the editor, next to the text I name. I used to be in the top row of `NTTasksPresenter`, above the task lists, where nobody saw that the name could be changed.
 - I change the name and the project of the task but never save it: I only tell `whenTaskChangedDo:`, and the editor, which knows the repository, saves.
 - I only ask for another id (`whenIdRequestedDo:`): checking it needs the repository, and a refusal goes to the error line of the editor.
 - An empty name is refused: the field shows the name again. An empty project puts the task list in Unsorted.
