@@ -123,6 +123,12 @@ NT3NoteEditorPresenter >> discardEdits [
 ]
 
 { #category : 'accessing' }
+NT3NoteEditorPresenter >> infoLabel [
+
+	^ infoLabel
+]
+
+{ #category : 'accessing' }
 NT3NoteEditorPresenter >> infoText [
 
 	^ infoLabel label

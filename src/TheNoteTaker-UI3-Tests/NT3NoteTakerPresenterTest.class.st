@@ -426,6 +426,16 @@ NT3NoteTakerPresenterTest >> testPressingTheShownPaneButtonKeepsItPressed [
 ]
 
 { #category : 'tests' }
+NT3NoteTakerPresenterTest >> testSaveButtonRemovesTheUnsavedMarkInTheEditor [
+
+	self selectNote: groceries.
+	presenter editor textEditor text: 'Groceries!'.
+	self assert: (presenter editor infoLabel label beginsWith: '•').
+	presenter noteList saveButton click.
+	self deny: (presenter editor infoLabel label beginsWith: '•')
+]
+
+{ #category : 'tests' }
 NT3NoteTakerPresenterTest >> testSaveButtonSavesTheEditedNote [
 
 	self selectNote: groceries.

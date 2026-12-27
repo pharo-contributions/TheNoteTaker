@@ -116,7 +116,6 @@ NT3NoteTakerPresenter >> connectFocus [
 NT3NoteTakerPresenter >> connectPanes [
 
 	noteList whenNoteSelectedDo: [ :note | self noteSelected: note ].
-	noteList saveButton action: [ self saveNotes ].
 	"deferred, so that the key press that activated the row is not typed into the editor"
 	noteList noteList whenActivatedDo: [ :selection | self defer: [ editor textEditor takeKeyboardFocus ] ].
 	editor whenNoteEditedDo: [ :note | self noteEdited: note ].
@@ -449,12 +448,9 @@ NT3NoteTakerPresenter >> presentersInFocusOrder [
 
 { #category : 'actions' }
 NT3NoteTakerPresenter >> saveNotes [
-	"Save the edited notes at once (Cmd+S in the list of notes and its tag bar, as in the editor) and show them as saved"
+	"Save the edited notes at once (Cmd+S in the list of notes and its tag bar, as in the editor). The application announces each note saved, which shows it as saved"
 
-	self application saveAll.
-	listedState := self listedStateOf: editor note.
-	noteList refresh.
-	editor updateInfo
+	self application saveAll
 ]
 
 { #category : 'accessing' }

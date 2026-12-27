@@ -277,6 +277,19 @@ NT3NoteListPresenterTest >> testRowsShowTagsAsTheListSays [
 ]
 
 { #category : 'tests' }
+NT3NoteListPresenterTest >> testSaveButtonSavesTheUnsavedNotes [
+
+	| folder |
+	folder := FileSystem memory root / 'Notes'.
+	folder ensureCreateDirectory.
+	application notesFolder: folder.
+	recent folderReference: folder.
+	application noteEdited: recent.
+	presenter saveButton click.
+	self deny: (application isUnsaved: recent)
+]
+
+{ #category : 'tests' }
 NT3NoteListPresenterTest >> testSelectFirstNoteKeepsTheSelection [
 
 	presenter selectNote: old.
