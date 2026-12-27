@@ -105,7 +105,7 @@ NTTaskHeaderPresenter >> initializePresenters [
 	projectInput := self newTextInput
 		                placeholder: 'Project';
 		                help: 'The project of the task list; empty puts it in Unsorted';
-		                entryCompletion: self projectCompletion;
+		                completion: self projectCompletion;
 		                yourself.
 	"the id is rarely changed: a small button asks it"
 	idButton := self newButton
@@ -127,11 +127,7 @@ NTTaskHeaderPresenter >> modelChanged [
 NTTaskHeaderPresenter >> projectCompletion [
 	"Complete the project being typed with the existing projects, matching any part of their name, ignoring case"
 
-	^ EntryCompletion new
-		  dataSourceBlock: [ :text | self projectsMatching: text ];
-		  filterBlock: [ :project :text | true ];
-		  chooseBlock: [ :project | projectInput text: project ];
-		  yourself
+	^ SpTextCompletion items: [ :typed | self projectsMatching: typed ]
 ]
 
 { #category : 'accessing' }

@@ -17,7 +17,7 @@ I am the dialog to rename and remove tags across all the notes of an `NT3Applica
 ## Collaborators:
 
 - `NT3Application`: knows the tags and the notes, and renames, removes and saves.
-- `SpRequestDialog` (`newRequest`): asks the new name or the replacing tag, with an `EntryCompletion` of the other tags (`entryCompletion:`, the only completion API of Spec text inputs).
+- `SpRequestDialog` (`newRequest`): asks the new name or the replacing tag, with an `SpTextCompletion` of the other tags.
 - `NT3NoteListPresenter`: opens me.
 
 ## Public API and Key Messages
@@ -180,11 +180,11 @@ NT3TagManagerPresenter >> requestTitled: aTitle message: aMessage text: aString 
 
 	| request |
 	request := self application newRequest.
+	request textInputPresenter completion: (self tagCompletionSuggestingAllBut: aTagName).
 	^ request
 		  title: aTitle;
 		  message: aMessage;
 		  text: aString;
-		  entryCompletion: (self tagCompletionFor: request suggestingAllBut: aTagName);
 		  validateAnswer: [ :answer | answer substrings size <= 1 ];
 		  errorText: 'A tag name is one word';
 		  openModal
@@ -199,14 +199,10 @@ NT3TagManagerPresenter >> showTagsSelecting: aTagName [
 ]
 
 { #category : 'private' }
-NT3TagManagerPresenter >> tagCompletionFor: aRequest suggestingAllBut: aTagName [
-	"Suggest the tags containing the typed text, ignoring case, other than aTagName; a chosen tag replaces the text of aRequest"
+NT3TagManagerPresenter >> tagCompletionSuggestingAllBut: aTagName [
+	"Suggest the tags containing the typed text, ignoring case, other than aTagName; a chosen tag replaces the text"
 
-	^ EntryCompletion new
-		  dataSourceBlock: [ :text | self tagNamesMatching: text suggestingAllBut: aTagName ];
-		  filterBlock: [ :tagName :text | true ];
-		  chooseBlock: [ :tagName | aRequest text: tagName ];
-		  yourself
+	^ SpTextCompletion items: [ :typed | self tagNamesMatching: typed suggestingAllBut: aTagName ]
 ]
 
 { #category : 'accessing' }

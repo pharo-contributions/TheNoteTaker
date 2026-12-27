@@ -38,7 +38,6 @@ I show a list of notes in one of three modes, with a tag search bar and the mode
 - `currentNote`: the note selected last; `lastSelectedIndex`: its row; `selectedIndexes`: the selected rows, to find the rows the user just added.
 - `isAdjustingSelection`: to change the selection without reacting to it.
 - `hiddenNote`: the selected note that a filter hides, to select it again.
-- `textBeforeCompletion`: the search text when the completion list opened.
 
 ### Implementation Points
 
@@ -56,7 +55,6 @@ Class {
 		'noteSelectedBlocks',
 		'lastSelectedIndex',
 		'isAdjustingSelection',
-		'textBeforeCompletion',
 		'hiddenNote',
 		'selectedIndexes',
 		'currentNote',
@@ -227,7 +225,6 @@ NT3NoteListPresenter >> initializePresenters [
 	lastSelectedIndex := 0.
 	selectedIndexes := #(  ).
 	isAdjustingSelection := false.
-	textBeforeCompletion := ''.
 	mode := self application listMode.
 	noteList := self newEasyListView
 		            rowPresenterClass: NT3NoteRowPresenter;
@@ -235,7 +232,7 @@ NT3NoteListPresenter >> initializePresenters [
 		            yourself.
 	tagSearchInput := self newTextInput
 		                  placeholder: 'Tags, e.g. pharo spec';
-		                  entryCompletion: self tagCompletion;
+		                  completion: self tagCompletion;
 		                  yourself.
 	modeButtons := NT3ListMode modes collect: [ :each |
 			               self newToggleButton
@@ -528,12 +525,8 @@ NT3NoteListPresenter >> submitTagSearch [
 NT3NoteListPresenter >> tagCompletion [
 	"Complete the tag being typed from the tags of the notes, keeping the tags already typed"
 
-	^ EntryCompletion new
-		  dataSourceBlock: [ :text |
-				  textBeforeCompletion := text.
-				  (self tagQueryOn: text) completions ];
-		  filterBlock: [ :tagName :text | true ];
-		  chooseBlock: [ :tagName | self tagSearchText: ((self tagQueryOn: textBeforeCompletion) textCompletedWith: tagName) ];
+	^ (SpTextCompletion items: [ :typed | (self tagQueryOn: typed) completions ])
+		  completedText: [ :tagName :typed | (self tagQueryOn: typed) textCompletedWith: tagName ];
 		  yourself
 ]
 

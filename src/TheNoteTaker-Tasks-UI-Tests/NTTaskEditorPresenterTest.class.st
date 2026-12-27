@@ -389,9 +389,9 @@ NTTaskEditorPresenterTest >> testShowingTaskOpensNoProjectCompletion [
 	(repository newTaskTitled: 'Other') project: 'Pharo'.
 	editor := NTTaskEditorPresenter newApplication: application model: nil.
 	editor repository: repository.
-	editor header projectInput entryCompletion dataSourceBlock: [ :text |
-			asked add: text.
-			#(  ) ].
+	editor header projectInput completion: (SpTextCompletion items: [ :text |
+				 asked add: text.
+				 #(  ) ]).
 	editor open.
 	editor model: ((repository newTaskTitled: 'Release')
 			 project: 'Ph';

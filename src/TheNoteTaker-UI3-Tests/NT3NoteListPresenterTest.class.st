@@ -92,6 +92,13 @@ NT3NoteListPresenterTest >> testAddedNoteIsTheSelectedNote [
 	self assert: announced identicalTo: middle
 ]
 
+{ #category : 'tests - completion' }
+NT3NoteListPresenterTest >> testChoosingATagKeepsTheTagsAlreadyTyped [
+
+	presenter tagCompletion choose: 'spec' after: 'pharo sp' in: presenter tagSearchInput.
+	self assert: presenter tagSearchText equals: 'pharo spec '
+]
+
 { #category : 'tests - search' }
 NT3NoteListPresenterTest >> testClearTagSearchShowsAllNotes [
 
