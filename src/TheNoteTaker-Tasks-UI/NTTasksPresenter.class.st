@@ -75,7 +75,8 @@ Class {
 		'noListHint',
 		'topRow',
 		'isInWindow',
-		'contactRequestedBlock'
+		'contactRequestedBlock',
+		'isRefreshing'
 	],
 	#category : 'TheNoteTaker-Tasks-UI',
 	#package : 'TheNoteTaker-Tasks-UI'
@@ -376,6 +377,13 @@ NTTasksPresenter >> isInWindow [
 	^ isInWindow ifNil: [ false ]
 ]
 
+{ #category : 'private' }
+NTTasksPresenter >> isRefreshing [
+	"Answer whether the tree is being refilled"
+
+	^ isRefreshing ifNil: [ false ]
+]
+
 { #category : 'tree' }
 NTTasksPresenter >> matchesSearch: aTask [
 	"Answer whether aTask has the searched text in its name, project, id or text, ignoring case"
@@ -445,11 +453,15 @@ NTTasksPresenter >> projectOfNode: aNode [
 
 { #category : 'tree' }
 NTTasksPresenter >> refreshKeeping: aTask [
-	"Rebuild the tree, for instance after a task moved to another project, and select aTask again."
+	"Rebuild the tree, for instance after a task moved to another project, and select aTask again.
+	The selection changes several times meanwhile: only the last one is shown. The editor would otherwise be emptied, taken out and built again at each save"
 
-	taskTree roots: self roots.
-	taskTree expandAll.
-	aTask ifNotNil: [ self selectTask: aTask ]
+	isRefreshing := true.
+	[
+		taskTree roots: self roots.
+		taskTree expandAll.
+		aTask ifNotNil: [ self selectTask: aTask ] ] ensure: [ isRefreshing := false ].
+	self taskSelected: self selectedTask
 ]
 
 { #category : 'views' }
@@ -718,6 +730,7 @@ NTTasksPresenter >> taskSelected: aTaskOrNil [
 	The pending Text edit of the task shown is applied first; when its text cannot be read, that task is selected again.
 	The focus stays in the tree, to move through it with the arrow keys"
 
+	self isRefreshing ifTrue: [ ^ self ].
 	aTaskOrNil == editor model ifFalse: [
 			self applyPendingText ifFalse: [ ^ self selectAgainEditedTask ].
 			editor model: aTaskOrNil ].

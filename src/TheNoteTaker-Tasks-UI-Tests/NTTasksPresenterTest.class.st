@@ -544,6 +544,23 @@ NTTasksPresenterTest >> testRootsAreProjectsThenClosedProject [
 	self assert: presenter roots asArray equals: #( 'Pharo' 'Research' 'No project' 'Finished / Abandoned' )
 ]
 
+{ #category : 'tests - saving' }
+NTTasksPresenterTest >> testSavingLeavesTheEditorInPlace [
+	"The tree is refreshed by the save: its selection changes meanwhile, but the editor must not be emptied, nor taken out and built again"
+
+	| presenter task changes |
+	task := self newTask: 'Fix CI' project: 'Pharo' items: #( 'a' 'b' ).
+	self newTask: 'Other' project: 'Pharo' items: #( 'c' ).
+	presenter := self presenter.
+	presenter selectTask: task.
+	changes := 0.
+	presenter editor header titleInput whenTextChangedDo: [ changes := changes + 1 ].
+	presenter editor save.
+	self assert: changes equals: 0.
+	self assert: presenter selectedTask identicalTo: task.
+	self assert: presenter detailPresenter identicalTo: presenter editor
+]
+
 { #category : 'tests - new layout' }
 NTTasksPresenterTest >> testSearchFiltersTheTaskLists [
 
