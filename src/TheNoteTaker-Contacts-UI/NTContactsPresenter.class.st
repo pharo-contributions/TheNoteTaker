@@ -250,6 +250,27 @@ NTContactsPresenter >> newContactInput [
 	^ newContactInput
 ]
 
+{ #category : 'vcard' }
+NTContactsPresenter >> newExportDialog [
+	"Answer the dialog choosing the file the contacts shown are written in"
+
+	^ (self application instantiate: StSaveFilePresenter)
+		  defaultFolder: FileLocator documents asFileReference;
+		  nameText: 'contacts.vcf';
+		  yourself
+]
+
+{ #category : 'vcard' }
+NTContactsPresenter >> newImportDialog [
+	"Answer the dialog choosing the vCard file to import"
+
+	^ (self application instantiate: StOpenFilePresenter)
+		  openFolder: FileLocator documents asFileReference;
+		  title: 'Import contacts from a vCard file';
+		  extensions: #( 'vcf' 'vcard' ) named: 'vCard files';
+		  yourself
+]
+
 { #category : 'private' }
 NTContactsPresenter >> refreshKeeping: aContactOrNil [
 	"Show the contacts again, with aContactOrNil selected when it is shown. The selection changes while the list is refilled: the form is left alone meanwhile, so that it is not filled again while being typed in"
@@ -277,14 +298,12 @@ NTContactsPresenter >> requestDeleteSelectedContact [
 NTContactsPresenter >> requestExport [
 	"Choose a file and write the contacts shown in it, as vCards"
 
-	StSaveFilePresenter new
-		defaultFolder: FileLocator documents asFileReference;
-		nameText: 'contacts.vcf';
+	self newExportDialog
 		okAction: [ :file |
-			self exportTo: file.
-			self inform: ('Exported {1} contacts to {2}.' format: {
-						 self shownContacts size.
-						 file basename }) ];
+				self exportTo: file.
+				self inform: ('Exported {1} contacts to {2}.' format: {
+									 self shownContacts size.
+									 file basename }) ];
 		openModal
 ]
 
@@ -293,11 +312,7 @@ NTContactsPresenter >> requestImport [
 	"Choose a vCard file and add its new contacts"
 
 	| selection file |
-	selection := StOpenFilePresenter new
-		             openFolder: FileLocator documents asFileReference;
-		             title: 'Import contacts from a vCard file';
-		             extensions: #( 'vcf' 'vcard' ) named: 'vCard files';
-		             openModal.
+	selection := self newImportDialog openModal.
 	selection ifNil: [ ^ self ].
 	"the dialog answers the entries selected"
 	file := selection isCollection

@@ -6,7 +6,8 @@ Class {
 	#superclass : 'TestCase',
 	#instVars : [
 		'repository',
-		'application'
+		'application',
+		'lastVisitedDirectory'
 	],
 	#category : 'TheNoteTaker-Contacts-UI-Tests',
 	#package : 'TheNoteTaker-Contacts-UI-Tests'
@@ -28,8 +29,17 @@ NTContactsPresenterTest >> presenter [
 NTContactsPresenterTest >> setUp [
 
 	super setUp.
+	"the file dialogs change the last visited folder of the file browser"
+	lastVisitedDirectory := StFileSystemModel lastVisitedDirectory.
 	repository := NTContactRepository on: FileSystem memory root / 'contacts'.
 	application := SpApplication new
+]
+
+{ #category : 'running' }
+NTContactsPresenterTest >> tearDown [
+
+	StFileSystemModel new currentDirectory: lastVisitedDirectory.
+	super tearDown
 ]
 
 { #category : 'tests - deleting' }
@@ -70,6 +80,12 @@ NTContactsPresenterTest >> testEmptyNewContactFieldCreatesNothing [
 ]
 
 { #category : 'tests - vcard' }
+NTContactsPresenterTest >> testExportDialogBelongsToTheApplication [
+
+	self assert: self presenter newExportDialog application identicalTo: application
+]
+
+{ #category : 'tests - vcard' }
 NTContactsPresenterTest >> testExportWritesTheShownContacts [
 
 	| presenter file |
@@ -80,6 +96,12 @@ NTContactsPresenterTest >> testExportWritesTheShownContacts [
 	file := FileSystem memory root / 'out.vcf'.
 	presenter exportTo: file.
 	self assert: ((NTVCardReader read: file contents) collect: [ :each | each name ] as: Array) equals: #( 'Anne Dupont' )
+]
+
+{ #category : 'tests - vcard' }
+NTContactsPresenterTest >> testImportDialogBelongsToTheApplication [
+
+	self assert: self presenter newImportDialog application identicalTo: application
 ]
 
 { #category : 'tests - vcard' }
