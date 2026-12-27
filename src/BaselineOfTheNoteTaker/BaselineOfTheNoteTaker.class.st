@@ -30,7 +30,8 @@ BaselineOfTheNoteTaker >> baseline: spec [
 				package: 'TheNoteTaker-UI3-Tests' with: [ spec requires: #( 'TheNoteTaker-UI3' 'TheNoteTaker-Tasks-UI' ) ];
 				package: 'TheNoteTaker-Tasks';
 				package: 'TheNoteTaker-Tasks-Tests' with: [ spec requires: #( 'TheNoteTaker-Tasks' ) ];
-				package: 'TheNoteTaker-Links-UI' with: [ spec requires: #( TheNoteTaker ) ];
+				package: 'TheNoteTaker-Morphic';
+				package: 'TheNoteTaker-Links-UI' with: [ spec requires: #( TheNoteTaker 'TheNoteTaker-Morphic' ) ];
 				package: 'TheNoteTaker-Links-UI-Tests' with: [ spec requires: #( 'TheNoteTaker-Links-UI' 'TheNoteTaker-Tasks' 'TheNoteTaker-Contacts' ) ];
 				package: 'TheNoteTaker-Tasks-UI' with: [ spec requires: #( 'TheNoteTaker-Tasks' 'TheNoteTaker-Links-UI' ) ];
 				package: 'TheNoteTaker-Tasks-UI-Tests' with: [ spec requires: #( 'TheNoteTaker-Tasks-UI' 'TheNoteTaker-Tasks-Tests' 'TheNoteTaker-Contacts' ) ];

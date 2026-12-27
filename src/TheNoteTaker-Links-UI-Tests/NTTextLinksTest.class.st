@@ -57,6 +57,14 @@ NTTextLinksTest >> testContactLinkChooserFiltersAndChooses [
 	self assert: chooser selectedItem identicalTo: marcus
 ]
 
+{ #category : 'tests' }
+NTTextLinksTest >> testInstallAddsNoMouseHandler [
+	"Each link takes its own click (see decorate): a mouse handler on the whole text opened it a second time"
+
+	links install.
+	self deny: text hasEventHandler
+]
+
 { #category : 'tests - decorating' }
 NTTextLinksTest >> testLinkToAMissingContactSaysSo [
 

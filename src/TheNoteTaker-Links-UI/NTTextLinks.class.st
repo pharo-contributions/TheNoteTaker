@@ -12,7 +12,7 @@ NTTextLinks instanceWithoutRepositories
 - The links ask me what they need (`taskWithId:`, `contactWithId:`, `openTaskLink:`, `openContactLink:`, `openWaitingLink:`, `newTaskLinkChooser`, `newContactLinkChooser`): adding a kind of link adds methods here, not tests on classes.
 - The repositories are given as blocks (`tasksRepository:`, `contactsRepository:`), read each time: the notes folder, and its repositories, can change. A kind of link whose repository is nil, such as contacts for the tasks shown on their own, is plain text.
 - A link to something missing is underlined in orange and says so. Cmd+click on a missing contact offers to create it (`NTContactRepository>>#newContactWithId:`); on a missing task list it says so.
-- Cmd+click: the text area gives it to its menu, unless a text action under the click takes it, so each link carries one (`decorate`).
+- Cmd+click: the text area gives it to its menu, unless an action of the text under the click takes it, so each link carries one (`decorate`). A mouse handler on the text presenter would come too late, and open the link a second time. Only the adapter knows how to put such an action on the text: `whenCommandClickedFrom:to:do:` and `removeClickActions`, in the package `TheNoteTaker-Morphic`.
 
 ## Usage
 
@@ -61,20 +61,6 @@ NTTextLinks >> application [
 	^ textPresenter application
 ]
 
-{ #category : 'decorating' }
-NTTextLinks >> clickActionFor: aLink [
-	"A Cmd+click on the link opens it. The text area looks at the actions of the text before using Cmd+click for its menu: a plain click still places the cursor"
-
-	^ TextAction new
-		  actOnClickBlock: [ :attribute :event |
-				  (event commandKeyPressed or: [ event controlKeyPressed ])
-					  ifTrue: [
-							  self application defer: [ self openLink: aLink ].
-							  true ]
-					  ifFalse: [ false ] ];
-		  yourself
-]
-
 { #category : 'completion' }
 NTTextLinks >> completeLink: aLinkClass with: anItem [
 	"The cursor is after the prefix of a link and the id being typed: replace that id with the one of anItem and close the link"
@@ -112,10 +98,12 @@ NTTextLinks >> decorate [
 	shown := self shownLinks.
 	shown do: [ :each | textPresenter addTextSegmentDecoration: each value ].
 	textPresenter withAdapterDo: [ :textAdapter |
-			| text |
-			text := textAdapter widget textArea text.
-			text removeAttributesThat: [ :each | each class == TextAction ] replaceAttributesThat: [ :each | false ] by: [ :each | each ].
-			shown do: [ :each | text addAttribute: (self clickActionFor: each key) from: each key interval first to: each key interval last ] ]
+			textAdapter removeClickActions.
+			shown do: [ :each |
+					textAdapter
+						whenCommandClickedFrom: each key interval first
+						to: each key interval last
+						do: [ self application defer: [ self openLink: each key ] ] ] ]
 ]
 
 { #category : 'decorating' }
@@ -174,12 +162,9 @@ NTTextLinks >> insertText: aString replacingFrom: start to: stop [
 
 { #category : 'initialization' }
 NTTextLinks >> install [
-	"Add the link items to the menu of the text, and open the link under the cursor on Cmd+click (the click has put the cursor in it)"
+	"Add the link items to the menu of the text. Cmd+click is not handled here: each link takes its own click (see decorate)"
 
-	textPresenter addActionGroup: self linkActions.
-	textPresenter eventHandler whenMouseUpDo: [ :event |
-		(event commandKeyPressed or: [ event controlKeyPressed ]) ifTrue: [
-			self application defer: [ self openLinkAtCursor ] ] ]
+	textPresenter addActionGroup: self linkActions
 ]
 
 { #category : 'menu' }
